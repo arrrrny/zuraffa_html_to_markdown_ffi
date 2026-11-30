@@ -23,10 +23,7 @@ class MarkdownConversionRequest {
   final int? maxInputBytes;
 
   /// Creates a request with a size limit.
-  const MarkdownConversionRequest({
-    required this.html,
-    this.maxInputBytes,
-  });
+  const MarkdownConversionRequest({required this.html, this.maxInputBytes});
 
   /// The default per-request input limit (10 MiB).
   static const int defaultMaxInputBytes = 10 * 1024 * 1024;

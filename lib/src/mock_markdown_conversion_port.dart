@@ -106,8 +106,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
       );
     }
 
-    final effectiveLimit =
-        request.maxInputBytes ?? maxInputBytes;
+    final effectiveLimit = request.maxInputBytes ?? maxInputBytes;
     final bytes = request.byteLength;
     if (bytes > effectiveLimit) {
       throw MarkdownConversionFailure.inputTooLarge(

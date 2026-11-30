@@ -29,7 +29,8 @@ void main() {
   test('links and images convert to markdown syntax', () async {
     final r = await port.convert(
       id: 'fx-links',
-      html: '<a href="https://example.com">click</a>'
+      html:
+          '<a href="https://example.com">click</a>'
           '<img src="pic.png" alt="a picture">',
     );
     expect(r.markdown, contains('[click](https://example.com)'));
