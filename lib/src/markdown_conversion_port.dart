@@ -12,7 +12,6 @@ library;
 import 'package:zuraffa/zuraffa.dart';
 
 import 'markdown_conversion_failure.dart';
-import 'markdown_conversion_request.dart';
 import 'markdown_conversion_result.dart';
 
 /// The markdown conversion contract.
@@ -30,13 +29,15 @@ abstract class MarkdownConversionPort {
   /// when cancelled, aborts the conversion with a
   /// [MarkdownFailureKind.cancelled] failure. Input beyond [maxInputBytes] is
   /// rejected with [MarkdownFailureKind.inputTooLarge] before conversion begins.
+  /// A `null` [maxInputBytes] (the default) lets the port apply its own
+  /// configured limit; a non-null value is honored verbatim.
   ///
   /// Throws a [MarkdownConversionFailure] on any failure — never a bare
   /// exception.
   Future<MarkdownConversionResult> convert({
     required String id,
     required String html,
-    int maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
+    int? maxInputBytes,
     CancelToken? cancelToken,
   });
 }

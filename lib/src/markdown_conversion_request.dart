@@ -15,12 +15,17 @@ class MarkdownConversionRequest {
 
   /// The maximum accepted input size in bytes. Input larger than this is
   /// rejected with [MarkdownFailureKind.inputTooLarge] before conversion.
-  final int maxInputBytes;
+  ///
+  /// `null` means "unspecified": the port falls back to its own configured
+  /// limit. A non-null value is honored verbatim — including one equal to
+  /// [defaultMaxInputBytes] — so a caller can loosen a tightly-constructed
+  /// port without the value being mistaken for "omitted".
+  final int? maxInputBytes;
 
   /// Creates a request with a size limit.
   const MarkdownConversionRequest({
     required this.html,
-    this.maxInputBytes = defaultMaxInputBytes,
+    this.maxInputBytes,
   });
 
   /// The default per-request input limit (10 MiB).

@@ -51,7 +51,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
   Future<MarkdownConversionResult> convert({
     required String id,
     required String html,
-    int maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
+    int? maxInputBytes,
     CancelToken? cancelToken,
   }) async {
     final request = MarkdownConversionRequest(
@@ -107,9 +107,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
     }
 
     final effectiveLimit =
-        request.maxInputBytes == MarkdownConversionRequest.defaultMaxInputBytes
-        ? maxInputBytes
-        : request.maxInputBytes;
+        request.maxInputBytes ?? maxInputBytes;
     final bytes = request.byteLength;
     if (bytes > effectiveLimit) {
       throw MarkdownConversionFailure.inputTooLarge(
@@ -154,10 +152,8 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
   Future<String> _render(String html, CancelToken? cancelToken) async {
     final out = StringBuffer();
     final buffer = StringBuffer();
-    var inHeading = false;
-    var headingLevel = 1;
-    var inParagraph = false;
     var inHead = false;
+    var headingLevel = 1;
 
     void flushParagraph() {
       final text = buffer.toString().trim();
@@ -165,7 +161,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
       buffer.clear();
     }
 
-    final i = html.indexOf('<');
+    String? pendingLinkHref;
     var pos = 0;
     while (pos < html.length) {
       cancelToken?.throwIfCancelled();
@@ -210,22 +206,18 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
       } else if (tag.startsWith('h') && _isHeadingTag(tag)) {
         flushParagraph();
         headingLevel = int.parse(tag.substring(1, 2));
-        inHeading = true;
       } else if (tag.startsWith('/h') && _isHeadingTag(tag.substring(1))) {
         final text = buffer.toString().trim();
         if (text.isNotEmpty) out.writeln('${'#' * headingLevel} $text');
         buffer.clear();
-        inHeading = false;
       } else if (tag == 'p' || tag == 'div' || tag == 'br') {
         if (tag == 'br') {
           buffer.write('  \n');
         } else {
           flushParagraph();
-          inParagraph = true;
         }
       } else if (tag == '/p' || tag == '/div') {
         flushParagraph();
-        inParagraph = false;
       } else if (tag == 'li' || tag == '/li') {
         if (tag == '/li') {
           final text = buffer.toString().trim();
@@ -235,12 +227,12 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
       } else if (tag.startsWith('a ') || tag == 'a') {
         final href = _attr(tag, 'href');
         if (href != null) buffer.write('[');
-        _pendingLinkHref = href;
+        pendingLinkHref = href;
       } else if (tag == '/a') {
-        final href = _pendingLinkHref;
+        final href = pendingLinkHref;
         if (href != null) {
           buffer.write(']($href)');
-          _pendingLinkHref = null;
+          pendingLinkHref = null;
         }
       } else if (tag.startsWith('img')) {
         final src = _attr(tag, 'src') ?? '';
@@ -251,23 +243,19 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
         if (tag == 'code') buffer.write('`');
       }
       // Ignore unknown tags but keep their inner text.
-      assert(inHeading || inParagraph || true);
-      assert(i >= 0);
     }
     flushParagraph();
     return out.toString().trim();
   }
 
-  String? _pendingLinkHref;
-
   static bool _isHeadingTag(String tag) =>
       tag.length == 2 && tag.startsWith('h') && int.tryParse(tag[1]) != null;
 
   static String? _attr(String tag, String name) {
-    final re = RegExp(r'$name\s*=\s*"([^"]*)"');
+    final re = RegExp('$name\\s*=\\s*"([^"]*)"');
     final m = re.firstMatch(tag);
     if (m != null) return m.group(1);
-    final re2 = RegExp(r"$name\s*=\s*'([^']*)'");
+    final re2 = RegExp("$name\\s*=\\s*'([^']*)'");
     final m2 = re2.firstMatch(tag);
     return m2?.group(1);
   }

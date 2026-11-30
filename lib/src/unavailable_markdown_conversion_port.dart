@@ -11,7 +11,6 @@ import 'package:zuraffa/zuraffa.dart';
 
 import 'markdown_conversion_failure.dart';
 import 'markdown_conversion_port.dart';
-import 'markdown_conversion_request.dart';
 import 'markdown_conversion_result.dart';
 
 /// A port whose native backend is unavailable.
@@ -26,7 +25,7 @@ class UnavailableMarkdownConversionPort extends MarkdownConversionPort {
   Future<MarkdownConversionResult> convert({
     required String id,
     required String html,
-    int maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
+    int? maxInputBytes,
     CancelToken? cancelToken,
   }) async {
     throw MarkdownConversionFailure.nativeUnavailable(

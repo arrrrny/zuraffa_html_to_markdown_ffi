@@ -20,6 +20,20 @@ void main() {
     ).readAsStringSync();
     final r = await port.convert(id: 'fx1', html: html);
     expect(r.markdown, isA<String>());
+    // The unclosed fixture carries an <img>; assert it converts to markdown
+    // image syntax (regression guard for the _attr bug where src/alt were
+    // never extracted, rendering `![]()`).
+    expect(r.markdown, contains('![a picture](pic.png)'));
+  });
+
+  test('links and images convert to markdown syntax', () async {
+    final r = await port.convert(
+      id: 'fx-links',
+      html: '<a href="https://example.com">click</a>'
+          '<img src="pic.png" alt="a picture">',
+    );
+    expect(r.markdown, contains('[click](https://example.com)'));
+    expect(r.markdown, contains('![a picture](pic.png)'));
   });
 
   test('empty / whitespace document converts to empty output', () async {

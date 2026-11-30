@@ -132,6 +132,20 @@ void main() {
       final r = await port.convert(id: 't6', html: '<p>ok</p>');
       expect(r.markdown, contains('ok'));
     });
+
+    test('an explicit per-request limit equal to the default loosens a tight port', () async {
+      // Regression: a request limit equal to defaultMaxInputBytes used to be
+      // treated as "unspecified", so the constructor's tight limit won and the
+      // caller could not loosen it. A non-null request limit is now honored
+      // verbatim.
+      final port = MockMarkdownConversionPort(maxInputBytes: 16);
+      final r = await port.convert(
+        id: 't6b',
+        html: '<p>well over sixteen bytes but under the default</p>',
+        maxInputBytes: MarkdownConversionRequest.defaultMaxInputBytes,
+      );
+      expect(r.markdown, contains('well over sixteen bytes'));
+    });
   });
 
   group('unavailable native binary', () {
