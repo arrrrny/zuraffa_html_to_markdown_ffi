@@ -1,0 +1,42 @@
+# zuraffa_html_to_markdown_ffi — the Zuraffa-owned v8 successor to the
+# legacy `html_to_markdown_ffi`.
+#
+# This is the app-facing, Flutter-free contract package (issue #1,
+# ZHM-V8-000): a typed, mockable markdown conversion port with cancellation,
+# size limits, a lazy native-binary lifecycle, structured conversion failures,
+# and a pure-Dart mock. Native FFI details stay behind the port — parser and
+# application domain contracts depend on the port, never on dart:ffi.
+#
+# A scraper consumer replaces `package:html_to_markdown_ffi/html_to_markdown.dart`
+# with this package's port without changing parser behavior.
+name: zuraffa_html_to_markdown_ffi
+description: >-
+  The Zuraffa-owned v8 markdown conversion port: a typed, mockable contract
+  with cancellation, size limits, lazy native-binary lifecycle, structured
+  failures, and a pure-Dart mock. The successor to the legacy
+  html_to_markdown_ffi for the scraper engine.
+version: 8.0.0-dev.1
+homepage: https://zuraffa.com
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  # v8 primitives: CancelToken (cooperative cancellation), AppFailure
+  # (structured failure taxonomy), ZfaStore/MockScenarioPolicy (mock-first
+  # backends). The package stays Flutter-free so a CLI, server, or worker can
+  # depend on it.
+  zuraffa: 8.0.0-dev.1
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
+
+repository: https://github.com/arrrrny/zuraffa_html_to_markdown_ffi
+issue_tracker: https://github.com/arrrrny/zuraffa_html_to_markdown_ffi/issues
+
+topics:
+  - html-to-markdown
+  - clean-architecture
+  - zuraffa
+  - v8
