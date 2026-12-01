@@ -77,7 +77,7 @@ Sources: [markdown_conversion_result.dart](lib/src/markdown_conversion_result.da
 
 The `metadata` field is the one to treat with the most caution as a beginner. It is typed as an optional map of `Object?` values precisely because it is **backend-dependent**: the contract permits a backend to return metadata, but nothing in this repository does. The only in-repo producer, `MockMarkdownConversionPort`, returns `MarkdownConversionResult(markdown: markdown, id: id)` — `metadata` is left at its `null` default. Code that assumes a non-null map will therefore fail against the mock and against `UnavailableMarkdownConversionPort`, which never returns a result at all.
 
-Sources: [mock_markdown_conversion_port.dart](lib/src/markdown_conversion_result.dart#L120-L122), [markdown_conversion_result.dart](lib/src/markdown_conversion_result.dart#L9-L10), [unavailable_markdown_conversion_port.dart](lib/src/unavailable_markdown_conversion_port.dart#L24-L35)
+Sources: [mock_markdown_conversion_port.dart](lib/src/mock_markdown_conversion_port.dart#L120-L122), [markdown_conversion_result.dart](lib/src/markdown_conversion_result.dart#L9-L10), [unavailable_markdown_conversion_port.dart](lib/src/unavailable_markdown_conversion_port.dart#L24-L35)
 
 Note the asymmetry between the two models: the request's `maxInputBytes` is `int?` where `null` is a **meaningful instruction** ("defer to the port"), while the result's `metadata` and `id` are nullable simply because they are **optional payloads**. Reading `null` in a request as "use the default" and `null` in a result as "absent" is the correct mental model.
 
@@ -140,7 +140,7 @@ The models are small, but four mistakes account for nearly every confused first 
 | Expecting `result.metadata` to be a populated map | No in-repo backend produces metadata; the mock leaves it `null`. | Guard with `result.metadata?['key']` or skip metadata entirely. |
 | Expecting `result.markdown` to be `null` for empty input | An empty document converts to an empty string, not `null`. | Test with `result.markdown.trim().isEmpty`. |
 
-Sources: [markdown_conversion_request.dart](lib/src/markdown_conversion_request.dart#L16-L29), [mock_markdown_conversion_port.dart](lib/src/markdown_conversion_result.dart#L109-L122), [markdown_conversion_result.dart](lib/src/markdown_conversion_result.dart#L9-L20), [boundary_fixtures_test.dart](test/boundary_fixtures_test.dart#L40-L44)
+Sources: [markdown_conversion_request.dart](lib/src/markdown_conversion_request.dart#L16-L29), [mock_markdown_conversion_port.dart](lib/src/mock_markdown_conversion_port.dart#L109-L122), [markdown_conversion_result.dart](lib/src/markdown_conversion_result.dart#L9-L20), [boundary_fixtures_test.dart](test/boundary_fixtures_test.dart#L40-L44)
 
 The empty-input case is covered by a boundary fixture test that feeds `malformed_empty.html` through the port and asserts `r.markdown.trim()` is empty — confirming that "no content" is modeled as an empty `String` on the result, never as an absent value.
 
