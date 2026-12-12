@@ -1,4 +1,5 @@
-/// The lazy native-binary lifecycle (issue #1, ZHM-V8-000).
+/// The lazy native-binary lifecycle (issue #1, ZHM-V8-000; v8 migration
+/// issue #4).
 ///
 /// A [MarkdownConversionPort] adapter that needs a native binary must not load
 /// it at construction — construction stays cheap and Flutter-free, and a host
@@ -10,7 +11,9 @@
 /// port.
 library;
 
-import 'markdown_conversion_failure.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
+
+import 'markdown_failures.dart';
 
 /// The seam a native backend is loaded through.
 ///
@@ -19,14 +22,14 @@ import 'markdown_conversion_failure.dart';
 /// runs, never *how*.
 abstract class NativeBackend {
   /// Loads the native binary. Throws on failure; the lifecycle converts a
-  /// thrown error into a [MarkdownFailureKind.nativeUnavailable] failure.
+  /// thrown error into a native-unavailable [AppFailure].
   void load();
 }
 
 /// The lazy, idempotent native-binary lifecycle.
 class NativeLifecycle {
-  /// Creates a lifecycle over [backend].
-  NativeLifecycle({required NativeBackend backend}) : _backend = backend;
+  /// Creates a lifecycle over the given backend.
+  NativeLifecycle(this._backend);
 
   final NativeBackend _backend;
   bool _initialized = false;
@@ -38,19 +41,20 @@ class NativeLifecycle {
   /// no-ops. A failed load leaves the lifecycle uninitialized so the next call
   /// retries.
   ///
-  /// Throws a [MarkdownConversionFailure] of kind
-  /// [MarkdownFailureKind.nativeUnavailable] when the backend cannot load.
-  Future<void> initialize() async {
-    if (_initialized) return;
+  /// Returns an [Err] carrying a native-unavailable [AppFailure] when the
+  /// backend cannot load; never throws for a load failure.
+  Future<Result<void, AppFailure>> initialize() async {
+    if (_initialized) return const Ok<void, AppFailure>(null);
     try {
       _backend.load();
-    } on MarkdownConversionFailure {
-      rethrow;
     } catch (error) {
-      throw MarkdownConversionFailure.nativeUnavailable(
-        message: 'Native markdown backend failed to load: $error',
+      return Err(
+        markdownNativeUnavailableFailure(
+          message: 'Native markdown backend failed to load: $error',
+        ),
       );
     }
     _initialized = true;
+    return const Ok<void, AppFailure>(null);
   }
 }

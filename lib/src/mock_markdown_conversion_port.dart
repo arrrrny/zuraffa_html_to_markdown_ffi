@@ -1,40 +1,63 @@
-/// The pure-Dart mock markdown conversion port (issue #1, ZHM-V8-000).
+/// The pure-Dart mock markdown conversion port (issue #1, ZHM-V8-000;
+/// v8 migration issue #4).
 ///
 /// Converts HTML to Markdown with **no native library and no download**, so
 /// contract tests and a scraper consumer's unit tests run offline. The mock is
 /// deterministic: it implements the small HTML subset a scraper page uses
 /// (headings, paragraphs, links, images, lists, code) and is driven by a
-/// [MockScenarioPolicy] for the failing / corrupt-boundary / crash-after
+/// [MockMarkdownScenario] for the failing / corrupt-boundary / crash-after
 /// scenarios the v8 mock contract names.
 ///
 /// Mock evidence does not substitute for named production/visual verification
-/// on a real platform adapter — see `docs/migration.md`.
+/// on a real platform adapter — see `doc/migration.md`.
 library;
 
 import 'dart:async';
 
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 
-import 'markdown_conversion_failure.dart';
 import 'markdown_conversion_port.dart';
 import 'markdown_conversion_request.dart';
 import 'markdown_conversion_result.dart';
+import 'markdown_failures.dart';
+
+/// The scenario a [MockMarkdownConversionPort] replays.
+enum MockMarkdownScenario {
+  /// A well-formed conversion.
+  nominal,
+
+  /// Every conversion fails.
+  failing,
+
+  /// Every conversion fails as malformed boundary input.
+  corruptBoundary,
+
+  /// The backend crashes after [MockMarkdownConversionPort.callsBeforeCrash]
+  /// successful calls.
+  crashAfter,
+}
 
 /// A deterministic, native-free [MarkdownConversionPort].
 class MockMarkdownConversionPort extends MarkdownConversionPort {
   /// Creates a mock port.
   ///
-  /// [policy] selects the scenario the mock replays ([MockScenarioPolicy]).
-  /// [maxInputBytes] bounds accepted input. [chunkDelay] slows conversion so a
-  /// cancellation test can abort mid-flight.
+  /// [scenario] selects the scenario the mock replays. [callsBeforeCrash] is
+  /// the number of successful conversions before [MockMarkdownScenario
+  /// .crashAfter] starts failing. [maxInputBytes] bounds accepted input.
+  /// [chunkDelay] slows conversion so a cancellation test can abort
+  /// mid-flight.
   MockMarkdownConversionPort({
-    MockScenarioPolicy? policy,
+    this.scenario = MockMarkdownScenario.nominal,
+    this.callsBeforeCrash = 0,
     this.maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
     this.chunkDelay = Duration.zero,
-  }) : policy = policy ?? MockScenarioPolicy.nominal();
+  });
 
   /// The scenario this mock replays.
-  final MockScenarioPolicy policy;
+  final MockMarkdownScenario scenario;
+
+  /// Successful calls before [MockMarkdownScenario.crashAfter] fails.
+  final int callsBeforeCrash;
 
   /// The per-request input limit.
   final int maxInputBytes;
@@ -45,87 +68,86 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
   int _crashCalls = 0;
 
   @override
-  Future<bool> isSupported() async => true;
+  Future<Result<bool, AppFailure>> isSupported(ZfaContext context) async =>
+      const Ok<bool, AppFailure>(true);
 
   @override
-  Future<MarkdownConversionResult> convert({
+  Future<Result<MarkdownConversionResult, AppFailure>> convert({
     required String id,
     required String html,
     int? maxInputBytes,
-    CancelToken? cancelToken,
+    required ZfaContext context,
   }) async {
-    final request = MarkdownConversionRequest(
-      html: html,
-      maxInputBytes: maxInputBytes,
-    );
-    return switch (policy) {
-      MockNominalScenario() => _convert(id, request, cancelToken),
-      MockFailingScenario() => throw const MarkdownConversionFailure.conversion(
-        message: 'Mock failing scenario: conversion failed.',
-      ),
-      MockCorruptBoundaryScenario() =>
-        throw const MarkdownConversionFailure.conversion(
-          message: 'Mock corrupt-boundary scenario: malformed input.',
+    try {
+      context.throwIfCancelled();
+      final request = MarkdownConversionRequest(
+        html: html,
+        maxInputBytes: maxInputBytes,
+      );
+      return await switch (scenario) {
+        MockMarkdownScenario.nominal => _convert(id, request, context),
+        MockMarkdownScenario.failing => Err(
+          markdownConversionFailure(
+            id: id,
+            detail: 'Mock failing scenario: conversion failed.',
+          ),
         ),
-      MockCrashAfterScenario(:final callsBeforeCrash) => _crashAfter(
-        id,
-        request,
-        cancelToken,
-        callsBeforeCrash,
-      ),
-    };
+        MockMarkdownScenario.corruptBoundary => Err(
+          markdownConversionFailure(
+            id: id,
+            detail: 'Mock corrupt-boundary scenario: malformed input.',
+          ),
+        ),
+        MockMarkdownScenario.crashAfter => _crashAfter(id, request, context),
+      };
+    } on ZfaContextAbortedException catch (e) {
+      return Err(e.failure);
+    }
   }
 
-  Future<MarkdownConversionResult> _crashAfter(
+  Future<Result<MarkdownConversionResult, AppFailure>> _crashAfter(
     String id,
     MarkdownConversionRequest request,
-    CancelToken? cancelToken,
-    int callsBeforeCrash,
+    ZfaContext context,
   ) async {
     if (_crashCalls >= callsBeforeCrash) {
-      throw const MarkdownConversionFailure.conversion(
-        message: 'Mock crash-after scenario: backend crashed.',
+      return Err(
+        markdownConversionFailure(
+          id: id,
+          detail: 'Mock crash-after scenario: backend crashed.',
+        ),
       );
     }
     _crashCalls++;
-    return _convert(id, request, cancelToken);
+    return _convert(id, request, context);
   }
 
-  Future<MarkdownConversionResult> _convert(
+  Future<Result<MarkdownConversionResult, AppFailure>> _convert(
     String id,
     MarkdownConversionRequest request,
-    CancelToken? cancelToken,
+    ZfaContext context,
   ) async {
     try {
-      cancelToken?.throwIfCancelled();
-    } on CancelledException catch (e) {
-      throw MarkdownConversionFailure.cancelled(
-        message: 'Conversion cancelled: ${e.message}',
-        id: id,
-        cancelReason: cancelToken?.cancelReason,
-      );
-    }
+      context.throwIfCancelled();
 
-    final effectiveLimit = request.maxInputBytes ?? maxInputBytes;
-    final bytes = request.byteLength;
-    if (bytes > effectiveLimit) {
-      throw MarkdownConversionFailure.inputTooLarge(
-        message: 'Input of $bytes bytes exceeds the limit of $effectiveLimit.',
-        id: id,
-        inputBytes: bytes,
-        limitBytes: effectiveLimit,
-      );
-    }
+      final effectiveLimit = request.maxInputBytes ?? maxInputBytes;
+      final bytes = request.byteLength;
+      if (bytes > effectiveLimit) {
+        return Err(
+          markdownInputTooLargeFailure(
+            id: id,
+            inputBytes: bytes,
+            limitBytes: effectiveLimit,
+          ),
+        );
+      }
 
-    try {
-      final markdown = await _render(request.html, cancelToken);
-      return MarkdownConversionResult(markdown: markdown, id: id);
-    } on CancelledException catch (e) {
-      throw MarkdownConversionFailure.cancelled(
-        message: 'Conversion cancelled: ${e.message}',
-        id: id,
-        cancelReason: cancelToken?.cancelReason,
-      );
+      final markdown = await _render(request.html, context);
+      return Ok(MarkdownConversionResult(markdown: markdown, id: id));
+    } on ZfaContextAbortedException catch (e) {
+      return Err(e.failure);
+    } catch (error, stackTrace) {
+      return Err(AppFailure.from(error, stackTrace));
     }
   }
 
@@ -135,20 +157,20 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
   Future<void> _writeChunked(
     StringBuffer buffer,
     String text,
-    CancelToken? cancelToken,
+    ZfaContext context,
   ) async {
     const chunk = 16;
     for (var i = 0; i < text.length; i += chunk) {
-      cancelToken?.throwIfCancelled();
+      context.throwIfCancelled();
       if (chunkDelay > Duration.zero) {
         await Future<void>.delayed(chunkDelay);
-        cancelToken?.throwIfCancelled();
+        context.throwIfCancelled();
       }
       buffer.write(text.substring(i, (i + chunk).clamp(0, text.length)));
     }
   }
 
-  Future<String> _render(String html, CancelToken? cancelToken) async {
+  Future<String> _render(String html, ZfaContext context) async {
     final out = StringBuffer();
     final buffer = StringBuffer();
     var inHead = false;
@@ -163,22 +185,22 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
     String? pendingLinkHref;
     var pos = 0;
     while (pos < html.length) {
-      cancelToken?.throwIfCancelled();
+      context.throwIfCancelled();
       if (chunkDelay > Duration.zero) {
         await Future<void>.delayed(chunkDelay);
-        cancelToken?.throwIfCancelled();
+        context.throwIfCancelled();
       }
 
       final lt = html.indexOf('<', pos);
       if (lt < 0) {
         if (!inHead) {
-          await _writeChunked(buffer, html.substring(pos), cancelToken);
+          await _writeChunked(buffer, html.substring(pos), context);
         }
         break;
       }
       if (lt > pos) {
         if (!inHead) {
-          await _writeChunked(buffer, html.substring(pos, lt), cancelToken);
+          await _writeChunked(buffer, html.substring(pos, lt), context);
         }
       }
 

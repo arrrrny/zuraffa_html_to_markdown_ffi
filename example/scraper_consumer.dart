@@ -1,13 +1,14 @@
-// Scraper consumer example (issue #1, ZHM-V8-000).
+// Scraper consumer example (issue #1, ZHM-V8-000; v8 migration #4).
 //
 // Shows a scraper replacing the legacy
 // `package:html_to_markdown_ffi/html_to_markdown.dart` import with the v8
 // [MarkdownConversionPort] WITHOUT changing parser behavior: the same HTML in,
 // the same Markdown out. The legacy top-level `convert(html)` becomes
-// `port.convert(id:, html:)`; cancellation and size limits are opt-in.
+// `port.convert(id:, html:, context:)`; cancellation, deadlines and size
+// limits ride on the [ZfaContext] and are opt-in.
 //
 // Run: dart run example/scraper_consumer.dart
-import 'package:zuraffa/zuraffa.dart';
+import 'package:zuraffa_core/zuraffa_core.dart';
 import 'package:zuraffa_html_to_markdown_ffi/zuraffa_html_to_markdown_ffi.dart';
 
 Future<void> main() async {
@@ -20,15 +21,22 @@ Future<void> main() async {
       '<h1>Product</h1><p>Price: <b>\$9.99</b></p>'
       '<ul><li>Fast</li><li>Cheap</li></ul>';
 
-  // A scraper can bound a page and cancel a slow one.
-  final token = CancelToken();
+  // The context carries cancellation, the deadline and the cost budget; a
+  // scraper can bound a page and abort a slow one through it.
+  final context = ZfaContext.root();
+
   final result = await port.convert(
     id: 'scrape-1',
     html: html,
     maxInputBytes: 1024 * 1024,
-    cancelToken: token,
+    context: context,
+  );
+
+  final markdown = result.fold(
+    (converted) => converted.markdown,
+    (failure) => 'conversion failed: ${failure.message}',
   );
 
   // ignore: avoid_print
-  print(result.markdown);
+  print(markdown);
 }
