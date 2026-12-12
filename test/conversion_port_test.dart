@@ -76,6 +76,62 @@ void main() {
       expect(result.errorOrNull, isA<UnexpectedFailure>());
       expect(result.errorOrNull!.code, 'markdown_conversion');
     });
+
+    test('the corrupt-boundary scenario fails every conversion', () async {
+      final port = MockMarkdownConversionPort(
+        scenario: MockMarkdownScenario.corruptBoundary,
+      );
+      final result = await port.convert(
+        id: 't2b',
+        html: '<p>x</p>',
+        context: rootContext(),
+      );
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<UnexpectedFailure>());
+      expect(result.errorOrNull!.code, 'markdown_conversion');
+    });
+
+    test(
+      'the crash-after scenario succeeds for callsBeforeCrash then fails',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: 2,
+        );
+        for (var call = 0; call < 2; call++) {
+          final ok = await port.convert(
+            id: 't2c-$call',
+            html: '<p>ok</p>',
+            context: rootContext(),
+          );
+          expect(ok.isOk, isTrue);
+        }
+        final crashed = await port.convert(
+          id: 't2c-crash',
+          html: '<p>ok</p>',
+          context: rootContext(),
+        );
+        expect(crashed.isErr, isTrue);
+        expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+        expect(crashed.errorOrNull!.code, 'markdown_conversion');
+      },
+    );
+
+    test(
+      'the crash-after scenario defaults to crashing on the first call',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+        );
+        final result = await port.convert(
+          id: 't2d',
+          html: '<p>x</p>',
+          context: rootContext(),
+        );
+        expect(result.isErr, isTrue);
+        expect(result.errorOrNull, isA<UnexpectedFailure>());
+      },
+    );
   });
 
   group('cancellation', () {
@@ -164,6 +220,18 @@ void main() {
       expect(result.isErr, isTrue);
       expect(result.errorOrNull, isA<UnexpectedFailure>());
       expect(result.errorOrNull!.code, 'markdown_native_unavailable');
+    });
+
+    test('a cancelled context wins over the unavailable failure', () async {
+      const port = UnavailableMarkdownConversionPort();
+      final token = CancellationToken()..cancel('user aborted');
+      final result = await port.convert(
+        id: 't7b',
+        html: '<p>x</p>',
+        context: rootContext(cancellation: token),
+      );
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
     });
   });
 

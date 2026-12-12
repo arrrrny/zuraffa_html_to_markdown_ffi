@@ -28,10 +28,17 @@ class UnavailableMarkdownConversionPort extends MarkdownConversionPort {
     required String html,
     int? maxInputBytes,
     required ZfaContext context,
-  }) async => Err(
-    markdownNativeUnavailableFailure(
-      message: 'No native markdown backend is available on this host.',
-      id: id,
-    ),
-  );
+  }) async {
+    // The context's typed abort wins over the unavailable-backend failure: a
+    // cancelled or expired call must surface CancelledFailure/TimeoutFailure,
+    // not a misleading native-unavailable error.
+    final abort = context.abortFailure;
+    if (abort != null) return Err(abort);
+    return Err(
+      markdownNativeUnavailableFailure(
+        message: 'No native markdown backend is available on this host.',
+        id: id,
+      ),
+    );
+  }
 }

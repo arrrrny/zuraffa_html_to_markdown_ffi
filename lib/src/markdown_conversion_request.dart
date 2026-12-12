@@ -14,7 +14,8 @@ class MarkdownConversionRequest {
   final String html;
 
   /// The maximum accepted input size in bytes. Input larger than this is
-  /// rejected with [MarkdownFailureKind.inputTooLarge] before conversion.
+  /// rejected with a boundary-violation failure (`markdown_input_too_large`)
+  /// before conversion.
   ///
   /// `null` means "unspecified": the port falls back to its own configured
   /// limit. A non-null value is honored verbatim — including one equal to

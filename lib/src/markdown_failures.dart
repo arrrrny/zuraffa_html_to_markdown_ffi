@@ -13,7 +13,9 @@ AppFailure markdownInputTooLargeFailure({
   required int inputBytes,
   required int limitBytes,
 }) => AppFailure.boundaryViolation(
-  message: 'Input of $inputBytes bytes exceeds the limit of $limitBytes.',
+  message:
+      'Input of $inputBytes bytes exceeds the limit of $limitBytes '
+      '(call "$id").',
   code: 'markdown_input_too_large',
   violations: [
     FieldViolation(
