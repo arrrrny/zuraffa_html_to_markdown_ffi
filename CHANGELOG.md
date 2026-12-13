@@ -1,0 +1,19 @@
+## 8.0.0-dev.33
+
+- Migrate to the Zuraffa v8 kernel: depend on `zuraffa_core ^8.0.0-dev.33`
+  instead of `zuraffa`, and raise the SDK floor to `^3.13.0`.
+- Replace the v7 `CancelToken` with `ZfaContext`: cancellation, deadlines and
+  cost budgets are enforced through the context.
+- Port methods now return `Result<T, AppFailure>` and never throw for a
+  conversion failure: `isSupported(ZfaContext)` and
+  `convert({id, html, maxInputBytes, context})`.
+- Map failures onto the v8 taxonomy: `CancelledFailure`, `TimeoutFailure`,
+  `BoundaryViolationFailure` (`markdown_input_too_large`) and
+  `UnexpectedFailure` (`markdown_conversion`, `markdown_native_unavailable`).
+- Add `HtmlToMarkdownModule implements ZfaModule` with constructor-injected
+  ports and an idempotent `stop()`.
+- Replace the `MockScenarioPolicy` dependency with the local
+  `MockMarkdownScenario` enum.
+- `NativeLifecycle.initialize()` returns `Result<void, AppFailure>`.
+- Add the package `LICENSE` and this changelog so the package is
+  publish-ready.

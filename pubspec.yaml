@@ -15,18 +15,18 @@ description: >-
   with cancellation, size limits, lazy native-binary lifecycle, structured
   failures, and a pure-Dart mock. The successor to the legacy
   html_to_markdown_ffi for the scraper engine.
-version: 8.0.0-dev.1
+version: 8.0.0-dev.33
 homepage: https://zuraffa.com
 
 environment:
-  sdk: ^3.11.0
+  sdk: ^3.13.0
 
 dependencies:
-  # v8 primitives: CancelToken (cooperative cancellation), AppFailure
-  # (structured failure taxonomy), ZfaStore/MockScenarioPolicy (mock-first
-  # backends). The package stays Flutter-free so a CLI, server, or worker can
-  # depend on it.
-  zuraffa: 8.0.0-dev.1
+  # The v8 runtime kernel: Result/AppFailure (structured failure taxonomy),
+  # ZfaContext (cooperative cancellation, deadlines, budgets), and the
+  # ZfaModule bootstrap contract. The package stays Flutter-free so a CLI,
+  # server, or worker can depend on it.
+  zuraffa_core: ^8.0.0-dev.33
 
 dev_dependencies:
   lints: ^6.0.0

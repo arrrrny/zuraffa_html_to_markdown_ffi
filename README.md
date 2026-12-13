@@ -13,6 +13,6 @@
 
 # zuraffa_html_to_markdown_ffi
 
-HTML to Markdown conversion via FFI, built on zuraffa.
+HTML to Markdown conversion via FFI, built on the Zuraffa v8 kernel (`zuraffa_core`).
 
 Tracking issue: https://github.com/arrrrny/zuraffa/issues/687
