@@ -29,11 +29,24 @@ class CountingBackend implements NativeBackend {
   int loadCount = 0;
 
   @override
-  void load() {
+  Future<void> load() async {
     loadCount++;
     if (failFirst && loadCount == 1) {
       throw StateError('simulated load failure');
     }
+  }
+}
+
+/// A [NativeBackend] whose load is asynchronous: the flag flips only after the
+/// awaited work finishes, so a lifecycle that does not await it observes
+/// `loaded == false`.
+class AsyncCountingBackend implements NativeBackend {
+  bool loaded = false;
+
+  @override
+  Future<void> load() async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    loaded = true;
   }
 }
 
@@ -52,6 +65,16 @@ void main() {
       final value = result.valueOrNull!;
       expect(value.markdown, contains('# Hello'));
       expect(value.markdown, contains('World'));
+    });
+
+    test('inline code keeps its closing backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code',
+        html: '<p>Call <code>foo()</code> now</p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, contains('`foo()`'));
     });
 
     test(
@@ -258,6 +281,19 @@ void main() {
       final second = await lifecycle.initialize(); // second attempt succeeds
       expect(second.isOk, isTrue);
       expect(backend.loadCount, 2);
+      expect(lifecycle.isInitialized, isTrue);
+    });
+
+    test('initialize awaits an asynchronous load', () async {
+      final backend = AsyncCountingBackend();
+      final lifecycle = NativeLifecycle(backend);
+      final result = await lifecycle.initialize();
+      expect(result.isOk, isTrue);
+      expect(
+        backend.loaded,
+        isTrue,
+        reason: 'initialize must await load(), not fire and forget it',
+      );
       expect(lifecycle.isInitialized, isTrue);
     });
   });

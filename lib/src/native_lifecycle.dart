@@ -21,9 +21,9 @@ import 'markdown_failures.dart';
 /// pure-Dart tests implement it as a counter. The lifecycle owns *when* [load]
 /// runs, never *how*.
 abstract class NativeBackend {
-  /// Loads the native binary. Throws on failure; the lifecycle converts a
-  /// thrown error into a native-unavailable [AppFailure].
-  void load();
+  /// Loads the native binary. Throws or answers a failed future on failure; the
+  /// lifecycle converts a thrown error into a native-unavailable [AppFailure].
+  Future<void> load();
 }
 
 /// The lazy, idempotent native-binary lifecycle.
@@ -46,7 +46,7 @@ class NativeLifecycle {
   Future<Result<void, AppFailure>> initialize() async {
     if (_initialized) return const Ok<void, AppFailure>(null);
     try {
-      _backend.load();
+      await _backend.load();
     } catch (error) {
       return Err(
         markdownNativeUnavailableFailure(

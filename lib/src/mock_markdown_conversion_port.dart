@@ -260,8 +260,8 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
         final alt = _attr(tag, 'alt') ?? '';
         buffer.write('![$alt]($src)');
       } else if (tag == 'code' || tag == '/code') {
-        // Inline code: keep simple backtick wrapping.
-        if (tag == 'code') buffer.write('`');
+        // Inline code: one backtick on each of the opening and closing tags.
+        buffer.write('`');
       }
       // Ignore unknown tags but keep their inner text.
     }

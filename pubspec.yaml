@@ -26,7 +26,7 @@ dependencies:
   # ZfaContext (cooperative cancellation, deadlines, budgets), and the
   # ZfaModule bootstrap contract. The package stays Flutter-free so a CLI,
   # server, or worker can depend on it.
-  zuraffa_core: ^8.0.0-dev.33
+  zuraffa_core: ^8.0.0-dev.40
 
 dev_dependencies:
   lints: ^6.0.0
