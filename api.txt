@@ -44,14 +44,26 @@ package:zuraffa_html_to_markdown_ffi/zuraffa_html_to_markdown_ffi.dart:
   NativeBackend (class extends Object, abstract):
     new (constructor: NativeBackend Function())
     load (method: Future<void> Function())
+  NativeFfiBackend (class extends Object implements NativeBackend):
+    new (constructor: NativeFfiBackend Function({String? libraryPath}))
+    libraryPath (getter: String?)
+    load (method: Future<void> Function())
   NativeLifecycle (class extends Object):
     new (constructor: NativeLifecycle Function(NativeBackend))
     isInitialized (getter: bool)
     initialize (method: Future<Result<void, AppFailure>> Function())
+  NativeMarkdownConversionPort (class extends MarkdownConversionPort):
+    new (constructor: NativeMarkdownConversionPort Function({ZfaComputePool computePool = InlineComputePool(), String? libraryPath, NativeLifecycle? lifecycle, int maxInputBytes = 10485760}))
+    libraryPath (getter: String?)
+    maxInputBytes (getter: int)
+    convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
+    isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
   UnavailableMarkdownConversionPort (class extends MarkdownConversionPort):
     new (const constructor: UnavailableMarkdownConversionPort Function())
     convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
     isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
+  NativeConversionInput (type alias for ({String html, String? libraryPath}))
+  NativeConversionOutput (type alias for ({String markdown, Map<String, Object?>? metadata}))
 dart:async:
   Future (referenced)
 dart:core:
@@ -63,14 +75,16 @@ dart:core:
   String (referenced)
   bool (referenced)
   int (referenced)
-package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.40):
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.41):
   ZfaBootstrapBuilder (referenced)
   ZfaModule (referenced)
-package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.40):
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.41):
   ZfaTypeRegistry (referenced)
-package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.40):
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.41):
   ZfaContext (referenced)
-package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.40):
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.41):
   AppFailure (referenced)
-package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.40):
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.41):
   Result (referenced)
+package:zuraffa_core/src/runtime/service/zfa_compute_pool.dart (^8.0.0-dev.41):
+  ZfaComputePool (referenced)

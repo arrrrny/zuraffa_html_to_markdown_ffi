@@ -35,4 +35,5 @@ export 'src/markdown_conversion_request.dart';
 export 'src/markdown_conversion_result.dart';
 export 'src/mock_markdown_conversion_port.dart';
 export 'src/native_lifecycle.dart';
+export 'src/native_markdown_conversion_port.dart';
 export 'src/unavailable_markdown_conversion_port.dart';

@@ -4,7 +4,12 @@
 
   The scope is every hand-written source this package ships: the port
   contract, its mock and unavailable adapters, the native lifecycle and the
-  composition module. Generated outputs are excluded by the gate itself.
+  composition module. The native FFI edge
+  (`lib/src/native_ffi_library.dart`, `lib/src/native_markdown_conversion_port.dart`)
+  is deliberately out of the offline sweep: killing its mutants needs the
+  platform Rust binary, which only the explicit native test lane has, so
+  `test/native_markdown_conversion_test.dart` covers it instead.
+  Generated outputs are excluded by the gate itself.
 
   Run from the package root:
 

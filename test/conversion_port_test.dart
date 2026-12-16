@@ -42,9 +42,11 @@ class CountingBackend implements NativeBackend {
 /// `loaded == false`.
 class AsyncCountingBackend implements NativeBackend {
   bool loaded = false;
+  int loads = 0;
 
   @override
   Future<void> load() async {
+    loads++;
     await Future<void>.delayed(const Duration(milliseconds: 20));
     loaded = true;
   }
@@ -75,6 +77,26 @@ void main() {
         context: rootContext(),
       );
       expect(result.valueOrNull!.markdown, contains('`foo()`'));
+    });
+
+    test('a stray closing code tag writes no backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code-stray',
+        html: '<p>a</code>b</p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, isNot(contains('`')));
+    });
+
+    test('a repeated closing code tag writes one closing backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code-repeat',
+        html: '<p><code>a</code></code></p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, '`a`');
     });
 
     test(
@@ -414,6 +436,18 @@ void main() {
       final second = await lifecycle.initialize(); // second attempt succeeds
       expect(second.isOk, isTrue);
       expect(backend.loadCount, 2);
+      expect(lifecycle.isInitialized, isTrue);
+    });
+
+    test('concurrent initialize calls share one load', () async {
+      final backend = AsyncCountingBackend();
+      final lifecycle = NativeLifecycle(backend);
+      final first = lifecycle.initialize();
+      final second = lifecycle.initialize();
+      expect(identical(first, second), isFalse); // wrappers differ
+      final results = await Future.wait([first, second]);
+      expect(results.every((r) => r.isOk), isTrue);
+      expect(backend.loads, 1);
       expect(lifecycle.isInitialized, isTrue);
     });
 
