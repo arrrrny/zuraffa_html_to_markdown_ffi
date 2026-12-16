@@ -79,6 +79,19 @@ void main() {
       expect(result.valueOrNull!.markdown, contains('`foo()`'));
     });
 
+    test(
+      'an attribute-bearing code tag keeps its backticks balanced',
+      () async {
+        final port = MockMarkdownConversionPort();
+        final result = await port.convert(
+          id: 't1-code-class',
+          html: '<p>Use <code class="language-dart">foo</code> here</p>',
+          context: rootContext(),
+        );
+        expect(result.valueOrNull!.markdown, contains('`foo`'));
+      },
+    );
+
     test('a stray closing code tag writes no backtick', () async {
       final port = MockMarkdownConversionPort();
       final result = await port.convert(

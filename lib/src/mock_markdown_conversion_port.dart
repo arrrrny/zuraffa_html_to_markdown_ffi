@@ -260,7 +260,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
         final src = _attr(tag, 'src') ?? '';
         final alt = _attr(tag, 'alt') ?? '';
         buffer.write('![$alt]($src)');
-      } else if (tag == 'code') {
+      } else if (tag == 'code' || tag.startsWith('code ')) {
         // Inline code: the opening tag writes a backtick and remembers that a
         // close is owed; a stray `</code>` writes nothing.
         buffer.write('`');
