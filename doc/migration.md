@@ -86,7 +86,9 @@ Transport-backed adapters map their platform errors onto the same taxonomy
 A platform adapter loads its native binary through a `NativeBackend` behind
 `NativeLifecycle`, which is **lazy** (nothing loads at construction) and
 **idempotent** (the binary loads once; a failed load is retried on the next
-`initialize`). `initialize` returns `Result<void, AppFailure>`. The pure-Dart
+`initialize`). `NativeBackend.load` is **asynchronous** and `initialize` awaits
+it, so a slow native download or `dlopen` never blocks the calling isolate.
+`initialize` returns `Result<void, AppFailure>`. The pure-Dart
 mock and `UnavailableMarkdownConversionPort` need no lifecycle at all.
 
 ## Composition module

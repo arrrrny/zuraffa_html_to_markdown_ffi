@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mutation-scope.xml - the mutation gate's sweep config.
+
+  The scope is every hand-written source this package ships: the port
+  contract, its mock and unavailable adapters, the native lifecycle and the
+  composition module. Generated outputs are excluded by the gate itself.
+
+  Run from the package root:
+
+    dart run mutation_test -f all -o mutation-out mutation-scope.xml
+
+  or let the gate own it:
+
+    dart run zuraffa_mutation_gate:zmutation_gate --run mutation-scope.xml
+
+  Every mutant must be killed; zmutation_gate fails closed below 100%.
+-->
+<mutations version="1.2">
+  <files>
+    <file>lib/src/html_to_markdown_module.dart</file>
+    <file>lib/src/markdown_conversion_port.dart</file>
+    <file>lib/src/markdown_conversion_request.dart</file>
+    <file>lib/src/markdown_conversion_result.dart</file>
+    <file>lib/src/markdown_failures.dart</file>
+    <file>lib/src/mock_markdown_conversion_port.dart</file>
+    <file>lib/src/native_lifecycle.dart</file>
+    <file>lib/src/unavailable_markdown_conversion_port.dart</file>
+  </files>
+  <commands>
+    <command group="test" expected-return="0" working-directory="." timeout="300">dart test -j 2 test/conversion_port_test.dart test/boundary_fixtures_test.dart</command>
+  </commands>
+  <exclude>
+    <!-- Equivalent mutant: `_crashCalls` increments only while it is below
+         `callsBeforeCrash`, so it can never exceed the threshold and `>=` is
+         indistinguishable from `==` for any non-negative count. -->
+    <regex pattern="_crashCalls &gt;= callsBeforeCrash" reason="equivalent mutant: the counter never exceeds the threshold, so &gt;= and == are indistinguishable" owner="arrrrny"/>
+  </exclude>
+</mutations>
