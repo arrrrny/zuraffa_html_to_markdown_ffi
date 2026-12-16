@@ -2,6 +2,9 @@
 .dart_tool/
 build/
 
+# Mutation gate sweep output
+mutation-out/
+
 # Library packages do not commit their lockfile (the app that consumes this
 # package owns the resolved graph).
 pubspec.lock

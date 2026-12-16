@@ -21,9 +21,9 @@ import 'markdown_failures.dart';
 /// pure-Dart tests implement it as a counter. The lifecycle owns *when* [load]
 /// runs, never *how*.
 abstract class NativeBackend {
-  /// Loads the native binary. Throws on failure; the lifecycle converts a
-  /// thrown error into a native-unavailable [AppFailure].
-  void load();
+  /// Loads the native binary. Throws or answers a failed future on failure; the
+  /// lifecycle converts a thrown error into a native-unavailable [AppFailure].
+  Future<void> load();
 }
 
 /// The lazy, idempotent native-binary lifecycle.
@@ -33,20 +33,34 @@ class NativeLifecycle {
 
   final NativeBackend _backend;
   bool _initialized = false;
+  Future<Result<void, AppFailure>>? _loading;
 
   /// Whether the native binary has been successfully loaded.
   bool get isInitialized => _initialized;
 
   /// Loads the native binary once. Repeated calls after a successful load are
-  /// no-ops. A failed load leaves the lifecycle uninitialized so the next call
-  /// retries.
+  /// no-ops, and concurrent calls share the one in-flight load instead of
+  /// starting a second. A failed load leaves the lifecycle uninitialized so the
+  /// next call retries.
   ///
   /// Returns an [Err] carrying a native-unavailable [AppFailure] when the
   /// backend cannot load; never throws for a load failure.
-  Future<Result<void, AppFailure>> initialize() async {
-    if (_initialized) return const Ok<void, AppFailure>(null);
+  Future<Result<void, AppFailure>> initialize() {
+    if (_initialized) {
+      return Future.value(const Ok<void, AppFailure>(null));
+    }
+    final loading = _loading;
+    if (loading != null) return loading;
+    final attempt = _load();
+    _loading = attempt;
+    return attempt.whenComplete(() {
+      if (identical(_loading, attempt)) _loading = null;
+    });
+  }
+
+  Future<Result<void, AppFailure>> _load() async {
     try {
-      _backend.load();
+      await _backend.load();
     } catch (error) {
       return Err(
         markdownNativeUnavailableFailure(

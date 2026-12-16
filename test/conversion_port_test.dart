@@ -29,11 +29,26 @@ class CountingBackend implements NativeBackend {
   int loadCount = 0;
 
   @override
-  void load() {
+  Future<void> load() async {
     loadCount++;
     if (failFirst && loadCount == 1) {
       throw StateError('simulated load failure');
     }
+  }
+}
+
+/// A [NativeBackend] whose load is asynchronous: the flag flips only after the
+/// awaited work finishes, so a lifecycle that does not await it observes
+/// `loaded == false`.
+class AsyncCountingBackend implements NativeBackend {
+  bool loaded = false;
+  int loads = 0;
+
+  @override
+  Future<void> load() async {
+    loads++;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    loaded = true;
   }
 }
 
@@ -52,6 +67,49 @@ void main() {
       final value = result.valueOrNull!;
       expect(value.markdown, contains('# Hello'));
       expect(value.markdown, contains('World'));
+    });
+
+    test('inline code keeps its closing backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code',
+        html: '<p>Call <code>foo()</code> now</p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, contains('`foo()`'));
+    });
+
+    test(
+      'an attribute-bearing code tag keeps its backticks balanced',
+      () async {
+        final port = MockMarkdownConversionPort();
+        final result = await port.convert(
+          id: 't1-code-class',
+          html: '<p>Use <code class="language-dart">foo</code> here</p>',
+          context: rootContext(),
+        );
+        expect(result.valueOrNull!.markdown, contains('`foo`'));
+      },
+    );
+
+    test('a stray closing code tag writes no backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code-stray',
+        html: '<p>a</code>b</p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, isNot(contains('`')));
+    });
+
+    test('a repeated closing code tag writes one closing backtick', () async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't1-code-repeat',
+        html: '<p><code>a</code></code></p>',
+        context: rootContext(),
+      );
+      expect(result.valueOrNull!.markdown, '`a`');
     });
 
     test(
@@ -89,6 +147,10 @@ void main() {
       expect(result.isErr, isTrue);
       expect(result.errorOrNull, isA<UnexpectedFailure>());
       expect(result.errorOrNull!.code, 'markdown_conversion');
+      expect(
+        result.errorOrNull!.message,
+        'Mock corrupt-boundary scenario: malformed input.',
+      );
     });
 
     test(
@@ -114,6 +176,10 @@ void main() {
         expect(crashed.isErr, isTrue);
         expect(crashed.errorOrNull, isA<UnexpectedFailure>());
         expect(crashed.errorOrNull!.code, 'markdown_conversion');
+        expect(
+          crashed.errorOrNull!.message,
+          'Mock crash-after scenario: backend crashed.',
+        );
       },
     );
 
@@ -134,6 +200,87 @@ void main() {
     );
   });
 
+  group('mock rendering edges', () {
+    Future<String> convert(String html) async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't-edge',
+        html: html,
+        context: rootContext(),
+      );
+      return result.valueOrNull!.markdown;
+    }
+
+    test('head content is skipped and the body after it converts', () async {
+      expect(
+        await convert(
+          '<title>T</title><script>j()</script><style>s{}</style>'
+          '<p>after</p>',
+        ),
+        'after',
+      );
+    });
+
+    test('each head-ish closing tag restores the body', () async {
+      // One tag per case: a later closing tag would mask a broken earlier one.
+      expect(await convert('<head></head><p>a</p>'), 'a');
+      expect(await convert('<title>T</title><p>a</p>'), 'a');
+      expect(await convert('<script>j()</script><p>a</p>'), 'a');
+      expect(await convert('<style>s{}</style><p>a</p>'), 'a');
+    });
+
+    test('trailing text inside an unclosed head is skipped', () async {
+      expect(await convert('<head>hidden'), isEmpty);
+    });
+
+    test('br renders a hard line break', () async {
+      expect(await convert('a<br>b'), 'a  \nb');
+    });
+
+    test('lists render as bullet lines', () async {
+      expect(
+        await convert('<ul><li>one</li><li>two</li></ul>'),
+        '- one\n- two',
+      );
+    });
+
+    test('p and div boundaries flush the paragraph', () async {
+      expect(
+        await convert('<p>a</p>tail1<div>b</div>tail2'),
+        'a\ntail1\nb\ntail2',
+      );
+    });
+
+    test('single-quoted attributes are extracted', () async {
+      expect(
+        await convert("<img src='pic.png' alt='a picture'>"),
+        '![a picture](pic.png)',
+      );
+    });
+
+    test(
+      'a heading-looking tag does not leak a level into a heading close',
+      () async {
+        // `_isHeadingTag` requires length 2: `h9x` is not a heading, so the
+        // closing `</h2>` renders at the default level 1, not level 9.
+        expect(await convert('<h9x>text</h2>'), '# text');
+      },
+    );
+
+    test('a closing tag that merely starts with /h is not a heading', () async {
+      // `startsWith('/h')` alone must not open the heading branch: `</hello>`
+      // is not a heading close and must not wrap the buffered text.
+      expect(await convert('<hello>text</hello>'), 'text');
+    });
+
+    test(
+      'an unknown h-prefixed tag is not a heading and does not throw',
+      () async {
+        expect(await convert('<p>a</p><hr><p>b</p>'), 'a\nb');
+      },
+    );
+  });
+
   group('cancellation', () {
     test('a cancelled context aborts with the cancelled failure', () async {
       final port = MockMarkdownConversionPort();
@@ -149,12 +296,14 @@ void main() {
 
     test('cancellation is honored mid-conversion', () async {
       final port = MockMarkdownConversionPort(
-        // A slow mock that checks the context between chunks.
-        chunkDelay: const Duration(milliseconds: 5),
+        // A slow mock that checks the context between chunks. The margins are
+        // wide on purpose: a 5ms/12ms pair races the event loop, while 200ms
+        // per chunk against a 20ms cancel is deterministic.
+        chunkDelay: const Duration(milliseconds: 200),
       );
       final token = CancellationToken();
       unawaited(
-        Future<void>.delayed(const Duration(milliseconds: 12), () {
+        Future<void>.delayed(const Duration(milliseconds: 20), () {
           token.cancel('mid-flight');
         }),
       );
@@ -166,19 +315,51 @@ void main() {
       expect(result.isErr, isTrue);
       expect(result.errorOrNull, isA<CancelledFailure>());
     });
+    test('a long text node stays cancellable between chunks', () async {
+      // No tags: the per-tag delay in `_render` never runs, so only the
+      // per-chunk delay in `_writeChunked` keeps the 125-chunk write alive
+      // long enough for the 150ms cancel.
+      final port = MockMarkdownConversionPort(
+        chunkDelay: const Duration(milliseconds: 20),
+      );
+      final token = CancellationToken();
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 150), () {
+          token.cancel('mid-text');
+        }),
+      );
+      final result = await port.convert(
+        id: 't4b',
+        html: 'x' * 2000,
+        context: rootContext(cancellation: token),
+      );
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
+    });
   });
 
   group('size limits', () {
     test('oversized input is rejected before conversion', () async {
       final port = MockMarkdownConversionPort(maxInputBytes: 16);
+      const html = '<p>this is well over sixteen bytes</p>';
       final result = await port.convert(
         id: 't5',
-        html: '<p>this is well over sixteen bytes</p>',
+        html: html,
         context: rootContext(),
       );
       expect(result.isErr, isTrue);
       expect(result.errorOrNull, isA<BoundaryViolationFailure>());
       expect(result.errorOrNull!.code, 'markdown_input_too_large');
+      final bytes = MarkdownConversionRequest(html: html).byteLength;
+      expect(
+        result.errorOrNull!.message,
+        'Input of $bytes bytes exceeds the limit of 16 (call "t5").',
+      );
+      final violation =
+          (result.errorOrNull! as BoundaryViolationFailure).violations.single;
+      expect(violation.path, '/html');
+      expect(violation.expected, '<= 16 bytes');
+      expect(violation.actual, '$bytes bytes');
     });
 
     test('input within the limit converts normally', () async {
@@ -220,6 +401,10 @@ void main() {
       expect(result.isErr, isTrue);
       expect(result.errorOrNull, isA<UnexpectedFailure>());
       expect(result.errorOrNull!.code, 'markdown_native_unavailable');
+      expect(
+        result.errorOrNull!.message,
+        'No native markdown backend is available on this host. (call "t7")',
+      );
     });
 
     test('a cancelled context wins over the unavailable failure', () async {
@@ -255,9 +440,40 @@ void main() {
       expect(first.isErr, isTrue);
       expect(first.errorOrNull, isA<UnexpectedFailure>());
       expect(first.errorOrNull!.code, 'markdown_native_unavailable');
+      expect(
+        first.errorOrNull!.message,
+        startsWith('Native markdown backend failed to load:'),
+      );
+      // No call id was supplied, so the message carries no `(call "…")` suffix.
+      expect(first.errorOrNull!.message, isNot(contains('(call')));
       final second = await lifecycle.initialize(); // second attempt succeeds
       expect(second.isOk, isTrue);
       expect(backend.loadCount, 2);
+      expect(lifecycle.isInitialized, isTrue);
+    });
+
+    test('concurrent initialize calls share one load', () async {
+      final backend = AsyncCountingBackend();
+      final lifecycle = NativeLifecycle(backend);
+      final first = lifecycle.initialize();
+      final second = lifecycle.initialize();
+      expect(identical(first, second), isFalse); // wrappers differ
+      final results = await Future.wait([first, second]);
+      expect(results.every((r) => r.isOk), isTrue);
+      expect(backend.loads, 1);
+      expect(lifecycle.isInitialized, isTrue);
+    });
+
+    test('initialize awaits an asynchronous load', () async {
+      final backend = AsyncCountingBackend();
+      final lifecycle = NativeLifecycle(backend);
+      final result = await lifecycle.initialize();
+      expect(result.isOk, isTrue);
+      expect(
+        backend.loaded,
+        isTrue,
+        reason: 'initialize must await load(), not fire and forget it',
+      );
       expect(lifecycle.isInitialized, isTrue);
     });
   });

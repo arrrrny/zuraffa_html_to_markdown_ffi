@@ -86,8 +86,23 @@ Transport-backed adapters map their platform errors onto the same taxonomy
 A platform adapter loads its native binary through a `NativeBackend` behind
 `NativeLifecycle`, which is **lazy** (nothing loads at construction) and
 **idempotent** (the binary loads once; a failed load is retried on the next
-`initialize`). `initialize` returns `Result<void, AppFailure>`. The pure-Dart
+`initialize`). `NativeBackend.load` is **asynchronous** and `initialize` awaits
+it, so the calling isolate can keep working while a slow native download runs
+(a synchronous `dlopen` still executes on the isolate that performs it), and
+concurrent `initialize` calls share one in-flight load.
+`initialize` returns `Result<void, AppFailure>`. The pure-Dart
 mock and `UnavailableMarkdownConversionPort` need no lifecycle at all.
+
+## The dart:ffi adapter
+
+`NativeMarkdownConversionPort` is the production adapter over the platform
+engine. It loads the binary through `NativeLifecycle` and runs each conversion
+through `ZfaComputePool.run`, so an isolate-backed pool executes the native
+call off the main isolate. The engine binding frees every native handle
+deterministically and attaches a `NativeFinalizer` as the backstop for an
+isolate that dies mid-conversion. The input crosses the pool as a record of
+plain values: a `DynamicLibrary` is isolate-local, so each isolate opens (and
+keeps) its own handle from the path.
 
 ## Composition module
 

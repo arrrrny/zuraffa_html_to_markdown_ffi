@@ -183,6 +183,7 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
     }
 
     String? pendingLinkHref;
+    var inCode = false;
     var pos = 0;
     while (pos < html.length) {
       context.throwIfCancelled();
@@ -259,9 +260,16 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
         final src = _attr(tag, 'src') ?? '';
         final alt = _attr(tag, 'alt') ?? '';
         buffer.write('![$alt]($src)');
-      } else if (tag == 'code' || tag == '/code') {
-        // Inline code: keep simple backtick wrapping.
-        if (tag == 'code') buffer.write('`');
+      } else if (tag == 'code' || tag.startsWith('code ')) {
+        // Inline code: the opening tag writes a backtick and remembers that a
+        // close is owed; a stray `</code>` writes nothing.
+        buffer.write('`');
+        inCode = true;
+      } else if (tag == '/code') {
+        if (inCode) {
+          buffer.write('`');
+          inCode = false;
+        }
       }
       // Ignore unknown tags but keep their inner text.
     }

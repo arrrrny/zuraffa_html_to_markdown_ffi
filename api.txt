@@ -1,0 +1,90 @@
+environment:
+  sdk: ^3.13.0
+package:zuraffa_html_to_markdown_ffi/zuraffa_html_to_markdown_ffi.dart:
+  HtmlToMarkdownModule (class extends Object implements ZfaModule):
+    new (constructor: HtmlToMarkdownModule Function({required MarkdownConversionPort port}))
+    dependsOn (getter: Set<String>)
+    id (getter: String)
+    isStarted (getter: bool)
+    isStopped (getter: bool)
+    port (getter: MarkdownConversionPort)
+    configure (method: void Function(ZfaBootstrapBuilder))
+    registerDescriptors (method: void Function(ZfaTypeRegistry))
+    start (method: Future<Result<void, AppFailure>> Function(ZfaContext))
+    stop (method: Future<void> Function())
+  MarkdownConversionPort (class extends Object, abstract):
+    new (const constructor: MarkdownConversionPort Function())
+    convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
+    isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
+  MarkdownConversionRequest (class extends Object):
+    defaultMaxInputBytes (static const getter: int = 10485760)
+    new (const constructor: MarkdownConversionRequest Function({required String html, int? maxInputBytes}))
+    byteLength (getter: int)
+    html (getter: String)
+    maxInputBytes (getter: int?)
+  MarkdownConversionResult (class extends Object):
+    new (const constructor: MarkdownConversionResult Function({String? id, required String markdown, Map<String, Object?>? metadata}))
+    id (getter: String?)
+    markdown (getter: String)
+    metadata (getter: Map<String, Object?>?)
+  MockMarkdownConversionPort (class extends MarkdownConversionPort):
+    new (constructor: MockMarkdownConversionPort Function({int callsBeforeCrash = 0, Duration chunkDelay = Duration(seconds: 0), int maxInputBytes = 10485760, MockMarkdownScenario scenario = MockMarkdownScenario.nominal}))
+    callsBeforeCrash (getter: int)
+    chunkDelay (getter: Duration)
+    maxInputBytes (getter: int)
+    scenario (getter: MockMarkdownScenario)
+    convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
+    isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
+  MockMarkdownScenario (enum):
+    corruptBoundary (enum constant: MockMarkdownScenario)
+    crashAfter (enum constant: MockMarkdownScenario)
+    failing (enum constant: MockMarkdownScenario)
+    nominal (enum constant: MockMarkdownScenario)
+    values (static const getter: List<MockMarkdownScenario>)
+  NativeBackend (class extends Object, abstract):
+    new (constructor: NativeBackend Function())
+    load (method: Future<void> Function())
+  NativeFfiBackend (class extends Object implements NativeBackend):
+    new (constructor: NativeFfiBackend Function({String? libraryPath}))
+    libraryPath (getter: String?)
+    load (method: Future<void> Function())
+  NativeLifecycle (class extends Object):
+    new (constructor: NativeLifecycle Function(NativeBackend))
+    isInitialized (getter: bool)
+    initialize (method: Future<Result<void, AppFailure>> Function())
+  NativeMarkdownConversionPort (class extends MarkdownConversionPort):
+    new (constructor: NativeMarkdownConversionPort Function({ZfaComputePool computePool = InlineComputePool(), String? libraryPath, NativeLifecycle? lifecycle, int maxInputBytes = 10485760}))
+    libraryPath (getter: String?)
+    maxInputBytes (getter: int)
+    convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
+    isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
+  UnavailableMarkdownConversionPort (class extends MarkdownConversionPort):
+    new (const constructor: UnavailableMarkdownConversionPort Function())
+    convert (method: Future<Result<MarkdownConversionResult, AppFailure>> Function({required ZfaContext context, required String html, required String id, int? maxInputBytes}))
+    isSupported (method: Future<Result<bool, AppFailure>> Function(ZfaContext))
+  NativeConversionInput (type alias for ({String html, String? libraryPath}))
+  NativeConversionOutput (type alias for ({String markdown, Map<String, Object?>? metadata}))
+dart:async:
+  Future (referenced)
+dart:core:
+  Duration (referenced)
+  List (referenced)
+  Map (referenced)
+  Object (referenced)
+  Set (referenced)
+  String (referenced)
+  bool (referenced)
+  int (referenced)
+package:zuraffa_core/src/durable/module/zfa_module.dart (^8.0.0-dev.41):
+  ZfaBootstrapBuilder (referenced)
+  ZfaModule (referenced)
+package:zuraffa_core/src/durable/store/zfa_type_registry.dart (^8.0.0-dev.41):
+  ZfaTypeRegistry (referenced)
+package:zuraffa_core/src/runtime/context/zfa_context.dart (^8.0.0-dev.41):
+  ZfaContext (referenced)
+package:zuraffa_core/src/runtime/failure/app_failure.dart (^8.0.0-dev.41):
+  AppFailure (referenced)
+package:zuraffa_core/src/runtime/failure/result.dart (^8.0.0-dev.41):
+  Result (referenced)
+package:zuraffa_core/src/runtime/service/zfa_compute_pool.dart (^8.0.0-dev.41):
+  ZfaComputePool (referenced)
