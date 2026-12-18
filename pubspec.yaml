@@ -27,7 +27,7 @@ dependencies:
   # ZfaComputePool off-main-isolate seam (issue #349), and the ZfaModule
   # bootstrap contract. The package stays Flutter-free so a CLI, server, or
   # worker can depend on it.
-  zuraffa_core: ^8.0.0-dev.41
+  zuraffa_core: ^8.0.0-dev.51
   # Native allocation and UTF-8 helpers for the dart:ffi engine binding.
   ffi: ^2.1.0
 
@@ -36,7 +36,7 @@ dev_dependencies:
   lints: ^6.0.0
   mutation_test: ^1.8.1
   test: ^1.25.0
-  zuraffa_mutation_gate: ^0.11.1
+  zuraffa_mutation_gate: ^0.12.2
 
 repository: https://github.com/arrrrny/zuraffa_html_to_markdown_ffi
 issue_tracker: https://github.com/arrrrny/zuraffa_html_to_markdown_ffi/issues
