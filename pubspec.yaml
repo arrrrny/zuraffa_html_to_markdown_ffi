@@ -15,7 +15,7 @@ description: >-
   with cancellation, size limits, lazy native-binary lifecycle, structured
   failures, and a pure-Dart mock. The successor to the legacy
   html_to_markdown_ffi for the scraper engine.
-version: 8.0.0-dev.49
+version: 8.0.0-dev.51
 homepage: https://zuraffa.com
 
 environment:
