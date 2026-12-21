@@ -1,3 +1,8 @@
+## 8.0.0-dev.58 - 2026-12-21
+
+### Changed
+- Mono-version alignment to 8.0.0-dev.58: fleet deps and mutation toolchain floors move together.
+
 ## 8.0.0-dev.33
 
 - Migrate to the Zuraffa v8 kernel: depend on `zuraffa_core ^8.0.0-dev.33`
