@@ -13,7 +13,7 @@
 
   Run from the package root:
 
-    dart run mutation_test -f all -o mutation-out mutation-scope.xml
+    dart run zuraffa_mutation_test -f all -o mutation-out mutation-scope.xml
 
   or let the gate own it:
 
