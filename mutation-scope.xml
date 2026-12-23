@@ -13,11 +13,11 @@
 
   Run from the package root:
 
-    dart run zuraffa_mutation_test -f all -o mutation-out mutation-scope.xml
+    dart run zuraffa_mutation_test -f all -o mutation-out --allow-local-full mutation-scope.xml
 
   or let the gate own it:
 
-    dart run zuraffa_mutation_gate:zmutation_gate --run mutation-scope.xml
+    dart run zuraffa_mutation_gate:zmutation_gate --run mutation-scope.xml --allow-local-full --engine-arg=--allow-local-full
 
   Every mutant must be killed; zmutation_gate fails closed below 100%.
 -->

@@ -16,17 +16,17 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     expect(
       pubspec,
-      contains('zuraffa_mutation_gate:'),
+      matches(RegExp(r'^  zuraffa_mutation_gate: ', multiLine: true)),
       reason: 'the gate is the CI job that grades the mutation sweep',
     );
     expect(
       pubspec,
-      contains('zuraffa_mutation_test:'),
+      matches(RegExp(r'^  zuraffa_mutation_test: ', multiLine: true)),
       reason: 'zuraffa_mutation_gate 0.18.x sweeps with zuraffa_mutation_test',
     );
     expect(
       pubspec,
-      isNot(matches(RegExp(r'^\s+mutation_test:', multiLine: true))),
+      isNot(matches(RegExp(r'^  mutation_test: ', multiLine: true))),
       reason: 'the legacy engine the gate no longer runs must not come back',
     );
   });
