@@ -37,8 +37,24 @@ jobs:
         run: dart analyze --fatal-infos
 
       # The test concurrency is capped at 2: this host runs the pool too.
+      # Collects coverage for the ratcheted lib/ line-coverage floor (issue #12).
       - name: Test
-        run: dart test -j 2
+        run: dart test --coverage=coverage -j 2
+
+      # Formats the collected coverage to lcov, lib/ only (generated
+      # *.g.dart / *.zorphy.dart / *.g.theme.dart excluded via --report-on=lib).
+      - name: Format coverage to lcov (lib/ only)
+        run: >
+          dart run coverage:format_coverage --lcov
+          --in=coverage --out=coverage/lcov.info
+          --report-on=lib
+          --packages=.dart_tool/package_config.json
+          --check-ignore
+
+      # Fails closed when coverage/lcov.info is missing, empty, has total == 0,
+      # or falls below the ratcheted floor in coverage-floor.txt.
+      - name: Enforce coverage floor (fail-closed)
+        run: dart run tool/check_coverage_floor.dart
 
   api:
     name: api.txt golden is current
