@@ -15,7 +15,20 @@ permissions:
   contents: read
 
 jobs:
+  # Standardized Dart gate (issue #13): the fleet's reusable workflow pinned to
+  # zuraffa_ci v1.5.7. Runs `dart analyze --fatal-infos`, format check and the
+  # kernel manifest-check, then `dart test -j 2`. The shared-host concurrency
+  # cap is 2.
   dart:
+    uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@b104cb46db9ba942a1c5b1728276f7532f0b2d0f # zuraffa_ci v1.5.7
+    with:
+      manifest-profile: kernel
+      test-concurrency: 2
+
+  # Repo-specific: the ratcheted lib/ line-coverage floor (issue #12). The
+  # reusable workflow runs `dart test` without coverage, so the floor is
+  # enforced here on the collected lcov.
+  coverage-floor:
     runs-on: ubuntu-latest
     steps:
       # Actions are pinned by commit SHA (with the release in a comment): a tag
@@ -30,15 +43,8 @@ jobs:
       - name: Resolve dependencies
         run: dart pub get
 
-      - name: Verify formatting
-        run: dart format --output=none --set-exit-if-changed .
-
-      - name: Analyze
-        run: dart analyze --fatal-infos
-
-      # The test concurrency is capped at 2: this host runs the pool too.
       # Collects coverage for the ratcheted lib/ line-coverage floor (issue #12).
-      - name: Test
+      - name: Test with coverage
         run: dart test --coverage=coverage -j 2
 
       # Formats the collected coverage to lcov, lib/ only (generated
