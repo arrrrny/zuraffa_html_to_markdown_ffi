@@ -8,3 +8,7 @@ mutation-out/
 # Library packages do not commit their lockfile (the app that consumes this
 # package owns the resolved graph).
 pubspec.lock
+
+# Coverage output (collected by CI; the ratcheted floor lives in
+# coverage-floor.txt and is committed, the raw coverage/ is not).
+coverage/

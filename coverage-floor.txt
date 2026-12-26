@@ -1,0 +1,23 @@
+# Coverage floor — ratchet-only (never lowered without a new measurement).
+# Tracks arrrrny/zuraffa#2510. Enforced fail-closed by
+# `dart run tool/check_coverage_floor.dart` in CI (.github/workflows/ci.yml):
+# the build fails when coverage/lcov.info is missing, empty, has total == 0,
+# or falls below the FLOOR_PCT below.
+#
+# Measured on linux x86_64 (Debian GNU/Linux 13 "trixie") at commit 5bb7279547a71df48cfc8d4effb91d27db5d10a0
+# (2026-12-26) over the full test suite, lib/ executable lines only (generated
+# *.g.dart / *.zorphy.dart / *.g.theme.dart excluded via --report-on=lib).
+#
+# This is the ubuntu-latest CI measurement: ci.yml does not build the native
+# engine, so the single e2e "dart:ffi engine converts HTML to Markdown" test
+# skips there and only the pure-Dart native tests run — the same configuration
+# used for this number. Consequently the native FFI files read 0% in this
+# configuration; the 100% mutation gate excludes the native FFI edge from its
+# offline sweep by design (mutation-scope.xml), so that does not gate here.
+# Pure-Dart line coverage is platform-independent, so ubuntu-latest reproduces
+# this number. Should the native engine ever be built in CI, coverage rises
+# (locally, with the e2e running: 254/299 = 84.94%) and the floor stays valid
+# as a ratchet. The commit that adds this floor and the CI wiring changes no
+# lib/ file, so the measurement stands for the branch head.
+# Lines: 186/299
+FLOOR_PCT=62.20
