@@ -37,6 +37,6 @@ Future<void> main() async {
     (failure) => 'conversion failed: ${failure.message}',
   );
 
-  // ignore: avoid_print
+  // ignore: avoid_print — demo prints the conversion result to stdout
   print(markdown);
 }
