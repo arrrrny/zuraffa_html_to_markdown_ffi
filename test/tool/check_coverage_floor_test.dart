@@ -19,7 +19,9 @@ String _floor(double pct) => 'FLOOR_PCT=$pct\n';
 
 void main() {
   late Directory tmp;
-  setUp(() => tmp = Directory.systemTemp.createTempSync('coverage_floor_test_'));
+  setUp(
+    () => tmp = Directory.systemTemp.createTempSync('coverage_floor_test_'),
+  );
   tearDown(() => tmp.deleteSync(recursive: true));
 
   test('passes when coverage is above the floor', () {
@@ -56,8 +58,10 @@ void main() {
       ..writeAsStringSync(_lcov(covered: 2, total: 3));
     final floorAbove = File('${tmp.path}/f1.txt')
       ..writeAsStringSync(_floor(66.67));
-    expect(check(lcovPath: lcov.path, floorPath: floorAbove.path).passed,
-        isFalse);
+    expect(
+      check(lcovPath: lcov.path, floorPath: floorAbove.path).passed,
+      isFalse,
+    );
     final floorAt = File('${tmp.path}/f2.txt')
       ..writeAsStringSync(_floor(66.66));
     expect(check(lcovPath: lcov.path, floorPath: floorAt.path).passed, isTrue);
