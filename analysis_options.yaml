@@ -22,3 +22,5 @@ linter:
     avoid_dynamic_calls: true
     unawaited_futures: true
     require_trailing_commas: true
+    # Requires every `// ignore:` to carry a documented reason (issue #16).
+    document_ignores: true
