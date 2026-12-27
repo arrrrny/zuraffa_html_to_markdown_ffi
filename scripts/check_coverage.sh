@@ -61,7 +61,7 @@ while [ $# -gt 0 ]; do
         --lcov)
             [ $# -ge 2 ] || { echo "check_coverage: --lcov needs a value" >&2; exit 2; }
             LCOV="$2"; shift 2 ;;
-        -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "check_coverage: unknown argument: $1" >&2; exit 2 ;;
     esac
 done
@@ -87,8 +87,9 @@ normalize_floor() {
     return 1
 }
 
-MIN="$(normalize_floor "$MIN")" || {
-    echo "check_coverage: could not read a coverage floor from --min value: $MIN" >&2
+MIN_RAW="$MIN"
+MIN="$(normalize_floor "$MIN_RAW")" || {
+    echo "check_coverage: could not read a coverage floor from --min value: $MIN_RAW" >&2
     exit 2
 }
 
