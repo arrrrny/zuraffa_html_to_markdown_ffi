@@ -75,12 +75,12 @@ dart run example/scraper_consumer.dart
 
 | ID | Package / Barrel | Feature Area | Public Surface | Core Assertions | Status |
 | -- | ---------------- | ------------ | -------------- | --------------- | ------ |
-| REQ-01 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Request & Result Models | `MarkdownConversionRequest`, `MarkdownConversionResult` | `defaultMaxInputBytes` (10 MiB), `byteLength`, optional `id`/`metadata` | PENDING |
-| REQ-02 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Mock Port Nominal, Delay & Size Limits | `MarkdownConversionPort`, `MockMarkdownConversionPort`, `MockMarkdownScenario` | Nominal HTML-to-Markdown, oversize rejection, `chunkDelay` + cancellation | PENDING |
-| REQ-03 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Mock Error/Crash/Corrupt Scenarios | `MockMarkdownScenario`, `MockMarkdownConversionPort` | `failing`, `crashAfter` (`callsBeforeCrash`), `corruptBoundary` return `Err(AppFailure)` | PENDING |
-| REQ-04 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Native Backend Lifecycle & Aliases | `NativeBackend`, `NativeLifecycle`, `NativeFfiBackend`, `NativeConversionInput`, `NativeConversionOutput` | Lazy idempotent `initialize()`, backend failure mapping, record typedef shapes | PENDING |
-| REQ-05 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Native & Unavailable Ports | `NativeMarkdownConversionPort`, `UnavailableMarkdownConversionPort` | `isSupported`, fallback/error mapping with missing library path, unavailable port returns `Err` | PENDING |
-| REQ-06 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Module Lifecycle & Pub.dev Example | `HtmlToMarkdownModule`, `example/pubspec.yaml`, `example/README.md` | `start`/`stop`, `configure`/`registerDescriptors`, pub.dev example scaffold | PENDING |
+| REQ-01 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Request & Result Models | `MarkdownConversionRequest`, `MarkdownConversionResult` | `defaultMaxInputBytes` (10 MiB), `byteLength`, optional `id`/`metadata` | PASS |
+| REQ-02 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Mock Port Nominal, Delay & Size Limits | `MarkdownConversionPort`, `MockMarkdownConversionPort`, `MockMarkdownScenario` | Nominal HTML-to-Markdown, oversize rejection, `chunkDelay` + cancellation | PASS |
+| REQ-03 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Mock Error/Crash/Corrupt Scenarios | `MockMarkdownScenario`, `MockMarkdownConversionPort` | `failing`, `crashAfter` (`callsBeforeCrash`), `corruptBoundary` return `Err(AppFailure)` | PASS |
+| REQ-04 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Native Backend Lifecycle & Aliases | `NativeBackend`, `NativeLifecycle`, `NativeFfiBackend`, `NativeConversionInput`, `NativeConversionOutput` | Lazy idempotent `initialize()`, backend failure mapping, record typedef shapes | PASS |
+| REQ-05 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Native & Unavailable Ports | `NativeMarkdownConversionPort`, `UnavailableMarkdownConversionPort` | `isSupported`, fallback/error mapping with missing library path, unavailable port returns `Err` | PASS |
+| REQ-06 | `zuraffa_html_to_markdown_ffi` / `zuraffa_html_to_markdown_ffi.dart` | Module Lifecycle & Pub.dev Example | `HtmlToMarkdownModule`, `example/pubspec.yaml`, `example/README.md` | `start`/`stop`, `configure`/`registerDescriptors`, pub.dev example scaffold | PASS |
 
 ### REQ-01: Request & Result Models
 
