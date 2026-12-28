@@ -1,0 +1,14 @@
+name: zuraffa_html_to_markdown_ffi_example
+description: Self-verifying runnable example for zuraffa_html_to_markdown_ffi.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  zuraffa_core: ^8.0.0-dev.58
+  zuraffa_html_to_markdown_ffi:
+    path: ../
+
+dev_dependencies:
+  lints: ^6.0.0
