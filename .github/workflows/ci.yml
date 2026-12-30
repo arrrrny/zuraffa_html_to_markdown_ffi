@@ -4,10 +4,11 @@ on:
   push:
     branches: [master]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
 
 # Only the newest run per ref survives: a re-push cancels the superseded run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 # Least privilege: every job only reads the repository.
@@ -20,6 +21,7 @@ jobs:
   # kernel manifest-check, then `dart test -j 2`. The shared-host concurrency
   # cap is 2.
   dart:
+    if: github.event.action != 'closed'
     uses: arrrrny/zuraffa_ci/.github/workflows/reusable-dart.yml@b104cb46db9ba942a1c5b1728276f7532f0b2d0f # zuraffa_ci v1.5.7
     with:
       manifest-profile: kernel
@@ -29,6 +31,7 @@ jobs:
   # reusable workflow runs `dart test` without coverage, so the floor is
   # enforced here on the collected lcov.
   coverage-floor:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     steps:
       # Actions are pinned by commit SHA (with the release in a comment): a tag
@@ -63,6 +66,7 @@ jobs:
         run: dart run tool/check_coverage_floor.dart
 
   api:
+    if: github.event.action != 'closed'
     name: api.txt golden is current
     runs-on: ubuntu-latest
     steps:
@@ -79,21 +83,3 @@ jobs:
       # (`dart run api_summary --write`) when the surface changes.
       - name: Public API summary matches the golden
         run: dart run api_summary --check --allow-non-public-types
-
-  mutation:
-    name: 100% mutation gate
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Install Dart SDK
-        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
-
-      - name: Resolve dependencies
-        run: dart pub get
-
-      # Sweeps mutation-scope.xml, then fails closed below 100% killed.
-      - name: Mutation sweep and grade
-        timeout-minutes: 120
-        run: dart run zuraffa_mutation_gate:zmutation_gate --run mutation-scope.xml

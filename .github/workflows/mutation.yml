@@ -1,0 +1,42 @@
+name: mutation
+
+# One daily full-scope sweep with its reports, off the pull-request path.
+on:
+  schedule:
+    - cron: '9 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  mutation:
+    name: 100% mutation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install Dart SDK
+        uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1
+
+      - name: Resolve dependencies
+        run: dart pub get
+
+      # Sweeps mutation-scope.xml, then fails closed below 100% killed.
+      - name: Mutation sweep and grade
+        timeout-minutes: 120
+        run: dart run zuraffa_mutation_gate:zmutation_gate --run mutation-scope.xml
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mutation-report
+          path: mutation-out
+          if-no-files-found: ignore
