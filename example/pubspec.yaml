@@ -6,7 +6,7 @@ environment:
   sdk: ^3.13.0
 
 dependencies:
-  zuraffa_core: ^8.0.0-dev.58
+  zuraffa_core: ^8.0.0-dev.72
   zuraffa_html_to_markdown_ffi:
     path: ../
 
