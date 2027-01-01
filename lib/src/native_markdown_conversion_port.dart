@@ -60,7 +60,8 @@ class NativeFfiBackend implements NativeBackend {
   /// calling isolate.
   @override
   Future<void> load() async {
-    final path = libraryPath;
+    final rawPath = libraryPath;
+    final path = (rawPath != null && rawPath.isNotEmpty) ? rawPath : null;
     if (path != null && !await File(path).exists()) {
       throw StateError('No native markdown engine at $path.');
     }

@@ -185,24 +185,21 @@ void main() {
       expect(lifecycle.isInitialized, isFalse);
     });
 
-    test(
-      "an empty libraryPath resolves the platform default instead of failing on '.'",
-      () async {
-        final lifecycle = NativeLifecycle(NativeFfiBackend(libraryPath: ''));
-        final result = await lifecycle.initialize();
-        if (libraryPath != null) {
-          // The engine is installed: '' must load it exactly like null does.
-          expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
-        } else {
-          // No engine installed: the failure must be the real resolution
-          // failure, not the empty-path bug that reports '.'.
-          expect(result.isErr, isTrue);
-          expect(
-            result.errorOrNull!.message,
-            isNot(contains('No native markdown engine at .')),
-          );
-        }
-      },
-    );
+    test("an empty libraryPath resolves the platform default instead of failing on '.'", () async {
+      final lifecycle = NativeLifecycle(NativeFfiBackend(libraryPath: ''));
+      final result = await lifecycle.initialize();
+      if (libraryPath != null) {
+        // The engine is installed: '' must load it exactly like null does.
+        expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+      } else {
+        // No engine installed: the failure must be the real resolution
+        // failure, not the empty-path bug that reports '.'.
+        expect(result.isErr, isTrue);
+        expect(
+          result.errorOrNull!.message,
+          isNot(contains('No native markdown engine at .')),
+        );
+      }
+    });
   });
 }
