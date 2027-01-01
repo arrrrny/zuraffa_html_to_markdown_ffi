@@ -77,7 +77,7 @@ normalize_floor() {
     fi
     # FLOOR_PCT=<number> line (this repo's coverage-floor.txt).
     v="$(printf '%s' "$raw" |
-        sed -n 's/^[[:space:]]*FLOOR_PCT[[:space:]]*=[[:space:]]*\([0-9]*\(\.[0-9]*\)\?[[:space:]]*\)$/\1/p' |
+        sed -nE 's/^[[:space:]]*FLOOR_PCT[[:space:]]*=[[:space:]]*([0-9]+(\.[0-9]+)?)[[:space:]]*$/\1/p' |
         head -1)"
     if [ -n "$v" ]; then printf '%s' "$v"; return 0; fi
     # Last resort: a line that is just a number.
