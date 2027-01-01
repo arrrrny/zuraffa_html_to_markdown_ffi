@@ -547,5 +547,17 @@ void main() {
       expect(module.isStarted, isFalse);
       expect(module.isStopped, isTrue);
     });
+
+    test('an aborted context on a stopped module reports the abort, not the denial', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      await module.start(rootContext());
+      await module.stop();
+      final token = CancellationToken()..cancel('user aborted');
+      final result = await module.start(rootContext(cancellation: token));
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
   });
 }
