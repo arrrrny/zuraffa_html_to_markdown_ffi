@@ -282,6 +282,129 @@ void main() {
     );
   });
 
+  group('issue #28 parser regressions', () {
+    Future<String> convert(String html) async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't28',
+        html: html,
+        context: rootContext(),
+      );
+      return result.valueOrNull!.markdown;
+    }
+
+    test('script with a type attribute leaks nothing', () async {
+      expect(
+        await convert(
+          '<script type="text/javascript">secret()</script><p>ok</p>',
+        ),
+        'ok',
+      );
+    });
+
+    test('style with a type attribute leaks nothing', () async {
+      expect(
+        await convert('<style type="text/css">body{}</style><p>ok</p>'),
+        'ok',
+      );
+    });
+
+    test('head/title leak is contained even when title closes early', () async {
+      expect(
+        await convert(
+          '<head><title>T</title><meta name="x">LEAKED</head><p>ok</p>',
+        ),
+        'ok',
+      );
+    });
+
+    test('uppercase head/title tags are skipped too', () async {
+      expect(await convert('<HEAD><TITLE>T</TITLE></HEAD><p>ok</p>'), 'ok');
+    });
+
+    test('an attributed h2 renders at level 2', () async {
+      expect(
+        await convert('<h2 class="title">Subheading</h2>'),
+        '## Subheading',
+      );
+    });
+
+    test('h0 and h9 are ignored as non-headings', () async {
+      expect(await convert('<h0>zero</h0>'), 'zero');
+      expect(await convert('<h9>nine</h9>'), 'nine');
+    });
+
+    test(
+      'an unclosed heading is flushed with its level before a paragraph',
+      () async {
+        expect(
+          await convert('<h2>Unclosed heading<p>para</p>'),
+          '## Unclosed heading\npara',
+        );
+      },
+    );
+
+    test(
+      'a p with attributes flushes at the next p, not concatenated',
+      () async {
+        expect(await convert('<p class="a">one<p class="b">two'), 'one\ntwo');
+      },
+    );
+
+    test('data-* attributes are not mistaken for real ones', () async {
+      expect(
+        await convert('<a data-href="https://evil.example">text</a>'),
+        'text',
+      );
+      final img = await convert('<img data-src="evil.png" data-alt="evil">');
+      expect(img, isNot(contains('evil')));
+    });
+
+    test('<imgfoo> is not an image and its text survives', () async {
+      expect(await convert('<imgfoo>hello</imgfoo>'), 'hello');
+    });
+
+    test('a tab before href opens a link', () async {
+      expect(
+        await convert('<a\thref="https://example.com">tab</a>'),
+        '[tab](https://example.com)',
+      );
+    });
+
+    test(
+      'a > inside a quoted attribute and inside a comment is safe',
+      () async {
+        expect(
+          await convert('<a title="1 > 0" href="https://example.com">gt</a>'),
+          '[gt](https://example.com)',
+        );
+        expect(await convert('<!-- a > b --><p>ok</p>'), 'ok');
+      },
+    );
+
+    test('an unclosed list emits a bullet per item', () async {
+      expect(
+        await convert('<ul><li>first<li>second</ul>'),
+        '- first\n- second',
+      );
+    });
+
+    test('nested links keep both delimiters balanced', () async {
+      expect(
+        await convert(
+          '<a href="https://outer.example">outer '
+          '<a href="https://inner.example">inner</a> tail</a>',
+        ),
+        '[outer [inner](https://inner.example) tail](https://outer.example)',
+      );
+    });
+
+    test('nested code keeps backticks balanced; <br/> is a break', () async {
+      expect(await convert('<code>a <code>b</code> c</code>'), '`a `b` c`');
+      expect(await convert('a<br/>b'), 'a  \nb');
+    });
+  });
+
   group('cancellation', () {
     test('a cancelled context aborts with the cancelled failure', () async {
       final port = MockMarkdownConversionPort();

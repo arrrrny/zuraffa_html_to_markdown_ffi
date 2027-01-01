@@ -51,4 +51,21 @@ void main() {
     final r = await port.convert(id: 'fx3', html: html, context: context);
     expect(r.valueOrNull!.markdown, contains('deep text'));
   });
+
+  test(
+    'malformed_unclosed.html keeps heading level, list bullets, and the link',
+    () async {
+      final html = File('test/fixtures/malformed_unclosed.html')
+          .readAsStringSync();
+      final md = (await port.convert(
+        id: 'fx4',
+        html: html,
+        context: context,
+      )).valueOrNull!.markdown;
+      expect(md, contains('## Unclosed heading'));
+      expect(md, contains('- first'));
+      expect(md, contains('- second'));
+      expect(md, contains('[a link](https://example.com)'));
+    },
+  );
 }

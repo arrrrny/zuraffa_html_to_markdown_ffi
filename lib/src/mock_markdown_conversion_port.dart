@@ -173,18 +173,72 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
   Future<String> _render(String html, ZfaContext context) async {
     final out = StringBuffer();
     final buffer = StringBuffer();
-    var inHead = false;
+    // Elements whose text must not reach the markdown (head, title, script,
+    // style). Push on open, pop matching on close; self-closing/stray closes
+    // do not push. A stack (not one bool) keeps a `</title>` inside `<head>`
+    // from un-skipping the rest of the head.
+    final skipStack = <String>[];
     var headingLevel = 1;
+    var headingOpen = false;
+    // Nested links: a stack, so a nested `<a>` does not drop the outer href.
+    final linkStack = <String?>[];
+    // Nested inline code: a depth counter, so a stray or repeated `</code>`
+    // writes no backtick and a nested pair stays balanced.
+    var codeDepth = 0;
+    // Unclosed list items: flush the open bullet on the next `<li>`, on
+    // `</li>`, on `</ul>`/`</ol>`, and at EOF.
+    var inListItem = false;
+    var pos = 0;
 
-    void flushParagraph() {
+    String? takeBuffer() {
       final text = buffer.toString().trim();
-      if (text.isNotEmpty) out.writeln(text);
       buffer.clear();
+      return text.isEmpty ? null : text;
     }
 
-    String? pendingLinkHref;
-    var inCode = false;
-    var pos = 0;
+    void flushParagraph() {
+      final text = takeBuffer();
+      if (text != null) out.writeln(text);
+    }
+
+    void flushHeading() {
+      if (!headingOpen) return;
+      final text = takeBuffer();
+      if (text != null) out.writeln('${'#' * headingLevel} $text');
+      headingOpen = false;
+    }
+
+    void flushListItem() {
+      if (!inListItem) return;
+      final text = takeBuffer();
+      if (text != null) out.writeln('- $text');
+      inListItem = false;
+    }
+
+    void closeOpenLinks() {
+      while (linkStack.isNotEmpty) {
+        final href = linkStack.last;
+        // Drop trailing whitespace so the close attaches to the link text
+        // (an unclosed link followed by a newline before a block boundary
+        // would otherwise split the link across lines).
+        final trimmed = buffer.toString().replaceAll(RegExp(r'\s+$'), '');
+        buffer
+          ..clear()
+          ..write(trimmed);
+        if (href != null) buffer.write(']($href)');
+        linkStack.removeLast();
+      }
+    }
+
+    void flushBlock() {
+      closeOpenLinks();
+      if (headingOpen) {
+        flushHeading();
+      } else {
+        flushParagraph();
+      }
+    }
+
     while (pos < html.length) {
       context.throwIfCancelled();
       if (chunkDelay > Duration.zero) {
@@ -194,98 +248,145 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
 
       final lt = html.indexOf('<', pos);
       if (lt < 0) {
-        if (!inHead) {
+        if (skipStack.isEmpty) {
           await _writeChunked(buffer, html.substring(pos), context);
         }
         break;
       }
       if (lt > pos) {
-        if (!inHead) {
+        if (skipStack.isEmpty) {
           await _writeChunked(buffer, html.substring(pos, lt), context);
         }
       }
 
-      final gt = html.indexOf('>', lt);
+      // Skip an HTML comment wholesale; a `>` inside it is not a tag close.
+      if (html.startsWith('<!--', lt)) {
+        final end = html.indexOf('-->', lt + 4);
+        pos = end < 0 ? html.length : end + 3;
+        continue;
+      }
+
+      // Find the tag's closing '>', ignoring '>' inside single/double quotes
+      // (so `title="1 > 0"` does not truncate the tag early).
+      var gt = -1;
+      var quote = '';
+      for (var i = lt + 1; i < html.length; i++) {
+        final c = html[i];
+        if (quote.isNotEmpty) {
+          if (c == quote) quote = '';
+        } else if (c == '"' || c == '\'') {
+          quote = c;
+        } else if (c == '>') {
+          gt = i;
+          break;
+        }
+      }
       if (gt < 0) {
-        if (!inHead) buffer.write(html.substring(lt));
+        if (skipStack.isEmpty) buffer.write(html.substring(lt));
         break;
       }
-      final tag = html.substring(lt + 1, gt).trim();
+      final raw = html.substring(lt + 1, gt).trim();
       pos = gt + 1;
 
-      if (tag == 'head' ||
-          tag == 'title' ||
-          tag == 'script' ||
-          tag == 'style') {
-        inHead = true;
-      } else if (tag == '/head' ||
-          tag == '/title' ||
-          tag == '/script' ||
-          tag == '/style') {
-        inHead = false;
-      } else if (inHead) {
-        // Skip head content.
-      } else if (tag.startsWith('h') && _isHeadingTag(tag)) {
-        flushParagraph();
-        headingLevel = int.parse(tag.substring(1, 2));
-      } else if (tag.startsWith('/h') && _isHeadingTag(tag.substring(1))) {
-        final text = buffer.toString().trim();
-        if (text.isNotEmpty) out.writeln('${'#' * headingLevel} $text');
-        buffer.clear();
-      } else if (tag == 'p' || tag == 'div' || tag == 'br') {
-        if (tag == 'br') {
-          buffer.write('  \n');
-        } else {
-          flushParagraph();
+      final isClosing = raw.startsWith('/');
+      var body = isClosing ? raw.substring(1) : raw;
+      final isSelfClosing = body.endsWith('/');
+      if (isSelfClosing) body = body.substring(0, body.length - 1);
+      final spaceIdx = body.indexOf(RegExp(r'\s'));
+      final name = (spaceIdx < 0 ? body : body.substring(0, spaceIdx))
+          .toLowerCase();
+
+      // Skip elements: push on a non-self-closing open, pop a matching close
+      // (unwinding to it); `<head/>` and stray closes do not push.
+      if (name == 'head' ||
+          name == 'title' ||
+          name == 'script' ||
+          name == 'style') {
+        if (isClosing) {
+          final idx = skipStack.lastIndexOf(name);
+          if (idx >= 0) skipStack.removeRange(idx, skipStack.length);
+        } else if (!isSelfClosing) {
+          skipStack.add(name);
         }
-      } else if (tag == '/p' || tag == '/div') {
-        flushParagraph();
-      } else if (tag == 'li' || tag == '/li') {
-        if (tag == '/li') {
-          final text = buffer.toString().trim();
-          if (text.isNotEmpty) out.writeln('- $text');
-          buffer.clear();
+        continue;
+      }
+
+      // Inside a skipped element: ignore tags and text entirely.
+      if (skipStack.isNotEmpty) continue;
+
+      if (isClosing) {
+        if (_isHeadingTag(name)) {
+          final text = takeBuffer();
+          if (text != null) out.writeln('${'#' * headingLevel} $text');
+          headingOpen = false;
+        } else if (name == 'li') {
+          flushListItem();
+        } else if (name == 'ul' || name == 'ol') {
+          flushListItem();
+        } else if (name == 'a') {
+          if (linkStack.isNotEmpty) {
+            final href = linkStack.last;
+            if (href != null) buffer.write(']($href)');
+            linkStack.removeLast();
+          }
+        } else if (name == 'code') {
+          if (codeDepth > 0) {
+            buffer.write('`');
+            codeDepth--;
+          }
+        } else if (name == 'p' || name == 'div') {
+          flushBlock();
         }
-      } else if (tag.startsWith('a ') || tag == 'a') {
-        final href = _attr(tag, 'href');
-        if (href != null) buffer.write('[');
-        pendingLinkHref = href;
-      } else if (tag == '/a') {
-        final href = pendingLinkHref;
-        if (href != null) {
-          buffer.write(']($href)');
-          pendingLinkHref = null;
-        }
-      } else if (tag.startsWith('img')) {
-        final src = _attr(tag, 'src') ?? '';
-        final alt = _attr(tag, 'alt') ?? '';
-        buffer.write('![$alt]($src)');
-      } else if (tag == 'code' || tag.startsWith('code ')) {
-        // Inline code: the opening tag writes a backtick and remembers that a
-        // close is owed; a stray `</code>` writes nothing.
-        buffer.write('`');
-        inCode = true;
-      } else if (tag == '/code') {
-        if (inCode) {
+      } else {
+        if (_isHeadingTag(name)) {
+          flushBlock();
+          headingLevel = int.parse(name[1]);
+          headingOpen = true;
+        } else if (name == 'p' || name == 'div') {
+          flushBlock();
+        } else if (name == 'li') {
+          closeOpenLinks();
+          if (inListItem) {
+            flushListItem();
+          } else {
+            flushBlock();
+          }
+          inListItem = true;
+        } else if (name == 'ul' || name == 'ol') {
+          flushBlock();
+        } else if (name == 'a') {
+          final href = _attr(body, 'href');
+          linkStack.add(href);
+          if (href != null) buffer.write('[');
+        } else if (name == 'img') {
+          final src = _attr(body, 'src') ?? '';
+          final alt = _attr(body, 'alt') ?? '';
+          buffer.write('![$alt]($src)');
+        } else if (name == 'code') {
           buffer.write('`');
-          inCode = false;
+          codeDepth++;
+        } else if (name == 'br') {
+          buffer.write('  \n');
         }
       }
       // Ignore unknown tags but keep their inner text.
     }
-    flushParagraph();
+    if (inListItem) flushListItem();
+    flushBlock();
     return out.toString().trim();
   }
 
   static bool _isHeadingTag(String tag) =>
-      tag.length == 2 && tag.startsWith('h') && int.tryParse(tag[1]) != null;
+      tag.length == 2 && tag.startsWith('h') && '123456'.contains(tag[1]);
 
   static String? _attr(String tag, String name) {
-    final re = RegExp('$name\\s*=\\s*"([^"]*)"');
+    // Word/whitespace boundary before the name so `data-href`/`data-src`/
+    // `data-alt` never match; case-insensitive so `HREF=` works.
+    final re = RegExp(
+      "(?:^|\\s)${RegExp.escape(name)}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
+      caseSensitive: false,
+    );
     final m = re.firstMatch(tag);
-    if (m != null) return m.group(1);
-    final re2 = RegExp("$name\\s*=\\s*'([^']*)'");
-    final m2 = re2.firstMatch(tag);
-    return m2?.group(1);
+    return m?.group(1) ?? m?.group(2);
   }
 }
