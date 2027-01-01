@@ -713,4 +713,106 @@ void main() {
       expect(module.isStopped, isTrue);
     });
   });
+
+  group('crash-after budget accounting', () {
+    test('callsBeforeCrash: -1 throws RangeError', () {
+      expect(
+        () => MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: -1,
+        ),
+        throwsRangeError,
+      );
+    });
+
+    test(
+      'an oversized call under crashAfter does not consume the budget',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: 1,
+          maxInputBytes: 2,
+        );
+        final oversized = await port.convert(
+          id: 't-oversized',
+          html: '<p>oversized</p>',
+          context: rootContext(),
+        );
+        expect(oversized.isErr, isTrue);
+        expect(oversized.errorOrNull, isA<BoundaryViolationFailure>());
+        expect(oversized.errorOrNull!.code, 'markdown_input_too_large');
+
+        final ok = await port.convert(
+          id: 't-ok',
+          html: 'a',
+          context: rootContext(),
+        );
+        expect(ok.isOk, isTrue);
+
+        final crashed = await port.convert(
+          id: 't-crash',
+          html: 'a',
+          context: rootContext(),
+        );
+        expect(crashed.isErr, isTrue);
+        expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+        expect(crashed.errorOrNull!.code, 'markdown_conversion');
+      },
+    );
+
+    test('a mid-flight-cancelled call under crashAfter does not consume the budget', () async {
+      final port = MockMarkdownConversionPort(
+        scenario: MockMarkdownScenario.crashAfter,
+        callsBeforeCrash: 1,
+        chunkDelay: const Duration(milliseconds: 200),
+      );
+      final token = CancellationToken();
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 20), () {
+          token.cancel('mid-flight');
+        }),
+      );
+      final cancelled = await port.convert(
+        id: 't-cancel',
+        html: '<p>${'x' * 200}</p>',
+        context: rootContext(cancellation: token),
+      );
+      expect(cancelled.isErr, isTrue);
+      expect(cancelled.errorOrNull, isA<CancelledFailure>());
+
+      final ok = await port.convert(
+        id: 't-ok2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(ok.isOk, isTrue);
+
+      final crashed = await port.convert(
+        id: 't-crash2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(crashed.isErr, isTrue);
+      expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+      expect(crashed.errorOrNull!.code, 'markdown_conversion');
+    });
+
+    test(
+      'the negative control: crashAfter(0) still fails on the first call',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: 0,
+        );
+        final first = await port.convert(
+          id: 't-neg',
+          html: '<p>ok</p>',
+          context: rootContext(),
+        );
+        expect(first.isErr, isTrue);
+        expect(first.errorOrNull, isA<UnexpectedFailure>());
+        expect(first.errorOrNull!.code, 'markdown_conversion');
+      },
+    );
+  });
 }

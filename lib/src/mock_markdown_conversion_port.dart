@@ -51,7 +51,9 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
     this.callsBeforeCrash = 0,
     this.maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
     this.chunkDelay = Duration.zero,
-  });
+  }) {
+    RangeError.checkNotNegative(callsBeforeCrash, 'callsBeforeCrash');
+  }
 
   /// The scenario this mock replays.
   final MockMarkdownScenario scenario;
@@ -118,8 +120,11 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
         ),
       );
     }
-    _crashCalls++;
-    return _convert(id, request, context);
+    final result = await _convert(id, request, context);
+    if (result.isOk) {
+      _crashCalls++;
+    }
+    return result;
   }
 
   Future<Result<MarkdownConversionResult, AppFailure>> _convert(
