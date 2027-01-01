@@ -381,7 +381,8 @@ void main() {
         expect(
           MarkdownConversionRequest(html: html).byteLength,
           utf8.encode(html).length,
-          reason: 'byteLength must equal utf8.encode length for ${html.codeUnits}',
+          reason:
+              'byteLength must equal utf8.encode length for ${html.codeUnits}',
         );
         expect(
           MarkdownConversionRequest(html: html).byteLength,
