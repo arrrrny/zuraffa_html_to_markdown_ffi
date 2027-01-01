@@ -119,12 +119,25 @@ final class NativeFfiLibrary {
   ///
   /// Every native handle is released before this returns (or throws), and the
   /// finalizers stay attached as the crash backstop.
+  ///
+  /// Throws [ArgumentError] when [html] contains an embedded NUL (U+0000)
+  /// byte: the engine's entry points take a null-terminated C string, so such
+  /// input would be silently truncated at the first NUL.
   ({String markdown, Map<String, Object?>? metadata}) convert(String html) {
-    final htmlPointer = html.toNativeUtf8();
-    final optionsJsonPointer = '{}'.toNativeUtf8();
+    if (html.contains('\x00')) {
+      throw ArgumentError.value(
+        html,
+        'html',
+        'HTML input must not contain embedded NUL (U+0000) bytes.',
+      );
+    }
+    Pointer<Utf8>? htmlPointer;
+    Pointer<Utf8>? optionsJsonPointer;
     _OwnedNative<HtmConversionOptions>? options;
     _OwnedNative<HtmConversionResult>? result;
     try {
+      htmlPointer = html.toNativeUtf8();
+      optionsJsonPointer = '{}'.toNativeUtf8();
       final optionsHandle = _htmConversionOptionsFromJson(optionsJsonPointer);
       if (optionsHandle == nullptr) {
         throw StateError(_lastError('creating conversion options'));
@@ -155,8 +168,8 @@ final class NativeFfiLibrary {
     } finally {
       result?.release();
       options?.release();
-      malloc.free(htmlPointer);
-      malloc.free(optionsJsonPointer);
+      if (optionsJsonPointer != null) malloc.free(optionsJsonPointer);
+      if (htmlPointer != null) malloc.free(htmlPointer);
     }
   }
 

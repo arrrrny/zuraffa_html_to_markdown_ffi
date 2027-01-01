@@ -130,6 +130,23 @@ class NativeMarkdownConversionPort extends MarkdownConversionPort {
       );
     }
 
+    if (html.contains('\x00')) {
+      return Err(
+        AppFailure.boundaryViolation(
+          message:
+              'HTML input must not contain embedded NUL bytes (call "$id").',
+          code: 'markdown_invalid_input',
+          violations: const [
+            FieldViolation(
+              path: '/html',
+              expected: 'UTF-8 string without U+0000',
+              actual: 'contains U+0000',
+            ),
+          ],
+        ),
+      );
+    }
+
     final initialized = await _lifecycle.initialize();
     if (initialized case Err(:final failure)) {
       return Err(
