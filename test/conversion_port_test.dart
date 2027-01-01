@@ -294,7 +294,9 @@ void main() {
 
     test('script with a type attribute leaks nothing', () async {
       expect(
-        await convert('<script type="text/javascript">secret()</script><p>ok</p>'),
+        await convert(
+          '<script type="text/javascript">secret()</script><p>ok</p>',
+        ),
         'ok',
       );
     });
@@ -320,7 +322,10 @@ void main() {
     });
 
     test('an attributed h2 renders at level 2', () async {
-      expect(await convert('<h2 class="title">Subheading</h2>'), '## Subheading');
+      expect(
+        await convert('<h2 class="title">Subheading</h2>'),
+        '## Subheading',
+      );
     });
 
     test('h0 and h9 are ignored as non-headings', () async {
@@ -328,18 +333,28 @@ void main() {
       expect(await convert('<h9>nine</h9>'), 'nine');
     });
 
-    test('an unclosed heading is flushed with its level before a paragraph',
-        () async {
-      expect(await convert('<h2>Unclosed heading<p>para</p>'), '## Unclosed heading\npara');
-    });
+    test(
+      'an unclosed heading is flushed with its level before a paragraph',
+      () async {
+        expect(
+          await convert('<h2>Unclosed heading<p>para</p>'),
+          '## Unclosed heading\npara',
+        );
+      },
+    );
 
-    test('a p with attributes flushes at the next p, not concatenated',
-        () async {
-      expect(await convert('<p class="a">one<p class="b">two'), 'one\ntwo');
-    });
+    test(
+      'a p with attributes flushes at the next p, not concatenated',
+      () async {
+        expect(await convert('<p class="a">one<p class="b">two'), 'one\ntwo');
+      },
+    );
 
     test('data-* attributes are not mistaken for real ones', () async {
-      expect(await convert('<a data-href="https://evil.example">text</a>'), 'text');
+      expect(
+        await convert('<a data-href="https://evil.example">text</a>'),
+        'text',
+      );
       final img = await convert('<img data-src="evil.png" data-alt="evil">');
       expect(img, isNot(contains('evil')));
     });
@@ -355,16 +370,22 @@ void main() {
       );
     });
 
-    test('a > inside a quoted attribute and inside a comment is safe', () async {
-      expect(
-        await convert('<a title="1 > 0" href="https://example.com">gt</a>'),
-        '[gt](https://example.com)',
-      );
-      expect(await convert('<!-- a > b --><p>ok</p>'), 'ok');
-    });
+    test(
+      'a > inside a quoted attribute and inside a comment is safe',
+      () async {
+        expect(
+          await convert('<a title="1 > 0" href="https://example.com">gt</a>'),
+          '[gt](https://example.com)',
+        );
+        expect(await convert('<!-- a > b --><p>ok</p>'), 'ok');
+      },
+    );
 
     test('an unclosed list emits a bullet per item', () async {
-      expect(await convert('<ul><li>first<li>second</ul>'), '- first\n- second');
+      expect(
+        await convert('<ul><li>first<li>second</ul>'),
+        '- first\n- second',
+      );
     });
 
     test('nested links keep both delimiters balanced', () async {

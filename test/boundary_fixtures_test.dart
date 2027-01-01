@@ -61,9 +61,7 @@ void main() {
         id: 'fx4',
         html: html,
         context: context,
-      ))
-          .valueOrNull!
-          .markdown;
+      )).valueOrNull!.markdown;
       expect(md, contains('## Unclosed heading'));
       expect(md, contains('- first'));
       expect(md, contains('- second'));
