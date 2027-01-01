@@ -3,9 +3,11 @@
 // Compares the line coverage recorded in an lcov file (produced by
 // `coverage:format_coverage --report-on=lib`) against the ratcheted floor in
 // `coverage-floor.txt`. Exits non-zero — failing closed — when the lcov is
-// missing, empty, has zero executable lines, or falls below the floor. The
-// current coverage is truncated to two decimals before the comparison, matching
-// how the floor was measured.
+// missing, empty, has zero executable lines, carries a corrupt/negative or
+// impossible (covered > total) LF:/LH: entry, or falls below the floor; and
+// when the floor is missing, unparseable, non-finite, or outside [0, 100].
+// Coverage is compared in exact integer hundredths (issue #26), matching how
+// the floor was measured.
 import 'dart:io';
 
 /// The result of evaluating one coverage file against the floor.
@@ -21,7 +23,8 @@ class CoverageCheckResult {
 }
 
 /// Reads the enforced floor (`FLOOR_PCT=<double>`) from [floorPath].
-/// Returns null when the file is missing or has no parseable `FLOOR_PCT`.
+/// Returns null when the file is missing or has no parseable `FLOOR_PCT` in
+/// [0, 100] — a non-finite or out-of-bounds floor fails closed.
 double? _readFloor(String floorPath) {
   final file = File(floorPath);
   if (!file.existsSync()) return null;
@@ -29,13 +32,16 @@ double? _readFloor(String floorPath) {
     final trimmed = line.trim();
     if (!trimmed.startsWith('FLOOR_PCT=')) continue;
     final value = double.tryParse(trimmed.substring('FLOOR_PCT='.length));
-    if (value != null) return value;
+    if (value != null && value.isFinite && value >= 0 && value <= 100) {
+      return value;
+    }
   }
   return null;
 }
 
 /// Sums executable lines found (`LF`) and lines hit (`LH`) across an lcov
-/// file. Returns null when the file is missing or empty.
+/// file. Returns null when the file is missing or empty, any `LF:`/`LH:` entry
+/// is unparseable or negative, or `covered > total` — all fail closed.
 ({int covered, int total})? _readCoverage(String lcovPath) {
   final file = File(lcovPath);
   if (!file.existsSync()) return null;
@@ -45,22 +51,24 @@ double? _readFloor(String floorPath) {
   var covered = 0;
   for (final line in contents.split('\n')) {
     if (line.startsWith('LF:')) {
-      total += int.tryParse(line.substring(3)) ?? 0;
+      final parsed = int.tryParse(line.substring(3).trim());
+      if (parsed == null || parsed < 0) return null;
+      total += parsed;
     } else if (line.startsWith('LH:')) {
-      covered += int.tryParse(line.substring(3)) ?? 0;
+      final parsed = int.tryParse(line.substring(3).trim());
+      if (parsed == null || parsed < 0) return null;
+      covered += parsed;
     }
   }
+  if (covered > total) return null;
   return (covered: covered, total: total);
 }
 
-/// Truncates [value] to two decimal places (toward zero), matching the
-/// truncation used when the floor was measured.
-double _truncate2(double value) => (value * 100).truncate() / 100;
-
 /// Evaluates [lcovPath] against the floor in [floorPath]. Fails closed (returns
-/// a result with [CoverageCheckResult.passed] false) when the lcov is missing
-/// or empty, its total is zero, the floor is missing or unparseable, or the
-/// truncated coverage is below the floor.
+/// a result with [CoverageCheckResult.passed] false) when the lcov is missing,
+/// empty, or corrupt (unparseable/negative/impossible LF:/LH: entries), its
+/// total is zero, the floor is missing/unparseable/non-finite/out-of-bounds,
+/// or the coverage — compared in exact integer hundredths — is below the floor.
 CoverageCheckResult check({
   required String lcovPath,
   required String floorPath,
@@ -76,7 +84,7 @@ CoverageCheckResult check({
   if (coverage == null) {
     return CoverageCheckResult(
       passed: false,
-      message: 'coverage: missing or empty lcov file $lcovPath',
+      message: 'coverage: missing, empty, or corrupt lcov file $lcovPath',
     );
   }
   if (coverage.total == 0) {
@@ -85,8 +93,11 @@ CoverageCheckResult check({
       message: 'coverage: lcov $lcovPath has total == 0 executable lines',
     );
   }
-  final current = _truncate2(coverage.covered / coverage.total * 100);
-  if (current < floor) {
+  // Integer hundredths: 57/100 is exactly 5700, not 5699.999… truncated.
+  final currentHundredths = (coverage.covered * 10000) ~/ coverage.total;
+  final current = currentHundredths / 100;
+  final floorHundredths = (floor * 100).round();
+  if (currentHundredths < floorHundredths || current < floor) {
     return CoverageCheckResult(
       passed: false,
       message:
