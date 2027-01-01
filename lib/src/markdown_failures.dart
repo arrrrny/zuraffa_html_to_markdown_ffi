@@ -26,6 +26,24 @@ AppFailure markdownInputTooLargeFailure({
   ],
 );
 
+/// The configured per-request byte limit is negative.
+AppFailure markdownInvalidMaxInputBytesFailure({
+  required String id,
+  required int limitBytes,
+}) => AppFailure.boundaryViolation(
+  message:
+      'maxInputBytes must be non-negative, got $limitBytes '
+      '(call "$id").',
+  code: 'markdown_invalid_limit',
+  violations: [
+    FieldViolation(
+      path: '/maxInputBytes',
+      expected: '>= 0',
+      actual: '$limitBytes',
+    ),
+  ],
+);
+
 /// The HTML could not be parsed or converted.
 AppFailure markdownConversionFailure({required String id, String? detail}) =>
     AppFailure.unexpected(
