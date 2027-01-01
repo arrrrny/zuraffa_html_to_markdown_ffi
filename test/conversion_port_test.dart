@@ -488,5 +488,64 @@ void main() {
       await module.stop();
       await module.stop(); // idempotent
     });
+
+    test('the port getter returns the exact injected instance', () {
+      final port = MockMarkdownConversionPort();
+      final module = HtmlToMarkdownModule(port: port);
+      expect(identical(module.port, port), isTrue);
+    });
+
+    test('starts in the idle state before any start/stop', () {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('a cancelled context is refused with CancelledFailure and stays not started', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      final token = CancellationToken()..cancel('user aborted');
+      final result = await module.start(rootContext(cancellation: token));
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('an expired deadline is refused with TimeoutFailure and stays not started', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      final context = ZfaContext.root(
+        deadline: DateTime.now().subtract(const Duration(seconds: 1)),
+      );
+      final result = await module.start(context);
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<TimeoutFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('a nominal start/stop cycle flips the lifecycle flags and stop is idempotent', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      expect((await module.start(rootContext())).isOk, isTrue);
+      expect(module.isStarted, isTrue);
+      expect(module.isStopped, isFalse);
+      await module.stop();
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+      await module.stop(); // idempotent
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
+
+    test('start after stop returns PolicyDeniedFailure and keeps the module stopped', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      await module.start(rootContext());
+      await module.stop();
+      final restart = await module.start(rootContext());
+      expect(restart.isErr, isTrue);
+      expect(restart.errorOrNull, isA<PolicyDeniedFailure>());
+      expect(restart.errorOrNull!.code, 'markdown_module_stopped');
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
   });
 }
