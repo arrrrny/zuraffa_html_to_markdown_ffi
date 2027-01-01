@@ -60,7 +60,8 @@ class NativeFfiBackend implements NativeBackend {
   /// calling isolate.
   @override
   Future<void> load() async {
-    final path = libraryPath;
+    final rawPath = libraryPath;
+    final path = (rawPath != null && rawPath.isNotEmpty) ? rawPath : null;
     if (path != null && !await File(path).exists()) {
       throw StateError('No native markdown engine at $path.');
     }
@@ -133,6 +134,23 @@ class NativeMarkdownConversionPort extends MarkdownConversionPort {
           id: id,
           inputBytes: bytes,
           limitBytes: effectiveLimit,
+        ),
+      );
+    }
+
+    if (html.contains('\x00')) {
+      return Err(
+        AppFailure.boundaryViolation(
+          message:
+              'HTML input must not contain embedded NUL bytes (call "$id").',
+          code: 'markdown_invalid_input',
+          violations: const [
+            FieldViolation(
+              path: '/html',
+              expected: 'UTF-8 string without U+0000',
+              actual: 'contains U+0000',
+            ),
+          ],
         ),
       );
     }

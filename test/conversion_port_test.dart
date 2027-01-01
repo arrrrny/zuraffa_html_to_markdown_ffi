@@ -16,6 +16,7 @@
 //   - a pure-Dart mock that needs no native library at all
 //   - the HtmlToMarkdownModule ZfaModule lifecycle
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
@@ -281,6 +282,129 @@ void main() {
     );
   });
 
+  group('issue #28 parser regressions', () {
+    Future<String> convert(String html) async {
+      final port = MockMarkdownConversionPort();
+      final result = await port.convert(
+        id: 't28',
+        html: html,
+        context: rootContext(),
+      );
+      return result.valueOrNull!.markdown;
+    }
+
+    test('script with a type attribute leaks nothing', () async {
+      expect(
+        await convert(
+          '<script type="text/javascript">secret()</script><p>ok</p>',
+        ),
+        'ok',
+      );
+    });
+
+    test('style with a type attribute leaks nothing', () async {
+      expect(
+        await convert('<style type="text/css">body{}</style><p>ok</p>'),
+        'ok',
+      );
+    });
+
+    test('head/title leak is contained even when title closes early', () async {
+      expect(
+        await convert(
+          '<head><title>T</title><meta name="x">LEAKED</head><p>ok</p>',
+        ),
+        'ok',
+      );
+    });
+
+    test('uppercase head/title tags are skipped too', () async {
+      expect(await convert('<HEAD><TITLE>T</TITLE></HEAD><p>ok</p>'), 'ok');
+    });
+
+    test('an attributed h2 renders at level 2', () async {
+      expect(
+        await convert('<h2 class="title">Subheading</h2>'),
+        '## Subheading',
+      );
+    });
+
+    test('h0 and h9 are ignored as non-headings', () async {
+      expect(await convert('<h0>zero</h0>'), 'zero');
+      expect(await convert('<h9>nine</h9>'), 'nine');
+    });
+
+    test(
+      'an unclosed heading is flushed with its level before a paragraph',
+      () async {
+        expect(
+          await convert('<h2>Unclosed heading<p>para</p>'),
+          '## Unclosed heading\npara',
+        );
+      },
+    );
+
+    test(
+      'a p with attributes flushes at the next p, not concatenated',
+      () async {
+        expect(await convert('<p class="a">one<p class="b">two'), 'one\ntwo');
+      },
+    );
+
+    test('data-* attributes are not mistaken for real ones', () async {
+      expect(
+        await convert('<a data-href="https://evil.example">text</a>'),
+        'text',
+      );
+      final img = await convert('<img data-src="evil.png" data-alt="evil">');
+      expect(img, isNot(contains('evil')));
+    });
+
+    test('<imgfoo> is not an image and its text survives', () async {
+      expect(await convert('<imgfoo>hello</imgfoo>'), 'hello');
+    });
+
+    test('a tab before href opens a link', () async {
+      expect(
+        await convert('<a\thref="https://example.com">tab</a>'),
+        '[tab](https://example.com)',
+      );
+    });
+
+    test(
+      'a > inside a quoted attribute and inside a comment is safe',
+      () async {
+        expect(
+          await convert('<a title="1 > 0" href="https://example.com">gt</a>'),
+          '[gt](https://example.com)',
+        );
+        expect(await convert('<!-- a > b --><p>ok</p>'), 'ok');
+      },
+    );
+
+    test('an unclosed list emits a bullet per item', () async {
+      expect(
+        await convert('<ul><li>first<li>second</ul>'),
+        '- first\n- second',
+      );
+    });
+
+    test('nested links keep both delimiters balanced', () async {
+      expect(
+        await convert(
+          '<a href="https://outer.example">outer '
+          '<a href="https://inner.example">inner</a> tail</a>',
+        ),
+        '[outer [inner](https://inner.example) tail](https://outer.example)',
+      );
+    });
+
+    test('nested code keeps backticks balanced; <br/> is a break', () async {
+      expect(await convert('<code>a <code>b</code> c</code>'), '`a `b` c`');
+      expect(await convert('a<br/>b'), 'a  \nb');
+    });
+  });
+
   group('cancellation', () {
     test('a cancelled context aborts with the cancelled failure', () async {
       final port = MockMarkdownConversionPort();
@@ -360,6 +484,35 @@ void main() {
       expect(violation.path, '/html');
       expect(violation.expected, '<= 16 bytes');
       expect(violation.actual, '$bytes bytes');
+    });
+
+    test('byteLength matches utf8.encode byte counts across ASCII, 2/3/4-byte and surrogate cases', () {
+      // Parity contract (issue #33): byteLength must equal utf8.encode(html).length
+      // for every case, computed with zero allocation instead of a full copy.
+      const cases = <(String, int)>[
+        ('', 0), // empty
+        ('abc', 3), // 1-byte ASCII
+        ('Café', 5), // 2-byte é (U+00E9)
+        ('€Ş', 5), // 3-byte € (U+20AC) + 2-byte Ş (U+015E)
+        ('🚀', 4), // valid surrogate pair (U+1F680)
+        ('\uD800', 3), // lone high surrogate -> U+FFFD replacement
+        ('\uDC00', 3), // lone low surrogate -> U+FFFD replacement
+        ('\uD800a', 4), // lone high surrogate followed by ASCII
+        ('\uD83D\uDE80', 4), // valid surrogate pair (U+1F680) via escapes
+      ];
+      for (final (html, expected) in cases) {
+        expect(
+          MarkdownConversionRequest(html: html).byteLength,
+          utf8.encode(html).length,
+          reason:
+              'byteLength must equal utf8.encode length for ${html.codeUnits}',
+        );
+        expect(
+          MarkdownConversionRequest(html: html).byteLength,
+          expected,
+          reason: 'expected $expected bytes for ${html.codeUnits}',
+        );
+      }
     });
 
     test('input within the limit converts normally', () async {
@@ -488,6 +641,179 @@ void main() {
       await module.stop();
       await module.stop(); // idempotent
     });
+
+    test('the port getter returns the exact injected instance', () {
+      final port = MockMarkdownConversionPort();
+      final module = HtmlToMarkdownModule(port: port);
+      expect(identical(module.port, port), isTrue);
+    });
+
+    test('starts in the idle state before any start/stop', () {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('a cancelled context is refused with CancelledFailure and stays not started', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      final token = CancellationToken()..cancel('user aborted');
+      final result = await module.start(rootContext(cancellation: token));
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('an expired deadline is refused with TimeoutFailure and stays not started', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      final context = ZfaContext.root(
+        deadline: DateTime.now().subtract(const Duration(seconds: 1)),
+      );
+      final result = await module.start(context);
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<TimeoutFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isFalse);
+    });
+
+    test('a nominal start/stop cycle flips the lifecycle flags and stop is idempotent', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      expect((await module.start(rootContext())).isOk, isTrue);
+      expect(module.isStarted, isTrue);
+      expect(module.isStopped, isFalse);
+      await module.stop();
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+      await module.stop(); // idempotent
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
+
+    test('start after stop returns PolicyDeniedFailure and keeps the module stopped', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      await module.start(rootContext());
+      await module.stop();
+      final restart = await module.start(rootContext());
+      expect(restart.isErr, isTrue);
+      expect(restart.errorOrNull, isA<PolicyDeniedFailure>());
+      expect(restart.errorOrNull!.code, 'markdown_module_stopped');
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
+
+    test('an aborted context on a stopped module reports the abort, not the denial', () async {
+      final module = HtmlToMarkdownModule(port: MockMarkdownConversionPort());
+      await module.start(rootContext());
+      await module.stop();
+      final token = CancellationToken()..cancel('user aborted');
+      final result = await module.start(rootContext(cancellation: token));
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<CancelledFailure>());
+      expect(module.isStarted, isFalse);
+      expect(module.isStopped, isTrue);
+    });
+  });
+
+  group('crash-after budget accounting', () {
+    test('callsBeforeCrash: -1 throws RangeError', () {
+      expect(
+        () => MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: -1,
+        ),
+        throwsRangeError,
+      );
+    });
+
+    test(
+      'an oversized call under crashAfter does not consume the budget',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: 1,
+          maxInputBytes: 2,
+        );
+        final oversized = await port.convert(
+          id: 't-oversized',
+          html: '<p>oversized</p>',
+          context: rootContext(),
+        );
+        expect(oversized.isErr, isTrue);
+        expect(oversized.errorOrNull, isA<BoundaryViolationFailure>());
+        expect(oversized.errorOrNull!.code, 'markdown_input_too_large');
+
+        final ok = await port.convert(
+          id: 't-ok',
+          html: 'a',
+          context: rootContext(),
+        );
+        expect(ok.isOk, isTrue);
+
+        final crashed = await port.convert(
+          id: 't-crash',
+          html: 'a',
+          context: rootContext(),
+        );
+        expect(crashed.isErr, isTrue);
+        expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+        expect(crashed.errorOrNull!.code, 'markdown_conversion');
+      },
+    );
+
+    test('a mid-flight-cancelled call under crashAfter does not consume the budget', () async {
+      final port = MockMarkdownConversionPort(
+        scenario: MockMarkdownScenario.crashAfter,
+        callsBeforeCrash: 1,
+        chunkDelay: const Duration(milliseconds: 200),
+      );
+      final token = CancellationToken();
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 20), () {
+          token.cancel('mid-flight');
+        }),
+      );
+      final cancelled = await port.convert(
+        id: 't-cancel',
+        html: '<p>${'x' * 200}</p>',
+        context: rootContext(cancellation: token),
+      );
+      expect(cancelled.isErr, isTrue);
+      expect(cancelled.errorOrNull, isA<CancelledFailure>());
+
+      final ok = await port.convert(
+        id: 't-ok2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(ok.isOk, isTrue);
+
+      final crashed = await port.convert(
+        id: 't-crash2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(crashed.isErr, isTrue);
+      expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+      expect(crashed.errorOrNull!.code, 'markdown_conversion');
+    });
+
+    test(
+      'the negative control: crashAfter(0) still fails on the first call',
+      () async {
+        final port = MockMarkdownConversionPort(
+          scenario: MockMarkdownScenario.crashAfter,
+          callsBeforeCrash: 0,
+        );
+        final first = await port.convert(
+          id: 't-neg',
+          html: '<p>ok</p>',
+          context: rootContext(),
+        );
+        expect(first.isErr, isTrue);
+        expect(first.errorOrNull, isA<UnexpectedFailure>());
+        expect(first.errorOrNull!.code, 'markdown_conversion');
+      },
+    );
   });
 
   group('negative limits', () {

@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
+import 'package:zuraffa_html_to_markdown_ffi/src/native_ffi_library.dart';
 import 'package:zuraffa_html_to_markdown_ffi/zuraffa_html_to_markdown_ffi.dart';
 
 /// A [NativeBackend] test double: counts loads and can fail them.
@@ -142,6 +143,45 @@ void main() {
       expect(result.errorOrNull!.message, contains('(call "n4")'));
     });
 
+    test('embedded NUL is rejected before the pool runs', () async {
+      final pool = _RecordingPool();
+      final port = NativeMarkdownConversionPort(
+        computePool: pool,
+        lifecycle: NativeLifecycle(_CountingBackend()),
+      );
+      final result = await port.convert(
+        id: 'n5',
+        html: '<p>a</p>\x00<p>b</p>',
+        context: _root(),
+      );
+      expect(result.isErr, isTrue);
+      final failure = result.errorOrNull!;
+      expect(failure, isA<BoundaryViolationFailure>());
+      expect(failure.code, 'markdown_invalid_input');
+      expect(failure.message, contains('embedded NUL'));
+      final violation = (failure as BoundaryViolationFailure).violations.single;
+      expect(violation.path, '/html');
+      expect(pool.called, isFalse);
+    });
+
+    test(
+      'valid HTML without an embedded NUL still routes through the pool',
+      () async {
+        final pool = _RecordingPool();
+        final port = NativeMarkdownConversionPort(
+          computePool: pool,
+          lifecycle: NativeLifecycle(_CountingBackend()),
+        );
+        final result = await port.convert(
+          id: 'n6',
+          html: '<p>ok</p>',
+          context: _root(),
+        );
+        expect(result.isOk, isTrue);
+        expect(pool.called, isTrue);
+      },
+    );
+
     test('isSupported reports whether the backend loaded', () async {
       final loaded = NativeMarkdownConversionPort(
         lifecycle: NativeLifecycle(_CountingBackend()),
@@ -247,6 +287,26 @@ void main() {
           : false,
     );
 
+    test(
+      'embedded NUL is rejected instead of truncated',
+      () async {
+        final library = NativeFfiLibrary.open(path: libraryPath);
+        expect(
+          () => library.convert('<p>a</p>\x00<p>b</p>'),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.message,
+              'message',
+              contains('embedded NUL'),
+            ),
+          ),
+        );
+      },
+      skip: libraryPath == null
+          ? 'the native markdown engine is not installed on this host'
+          : false,
+    );
+
     test('a missing library path fails the load cleanly', () async {
       final lifecycle = NativeLifecycle(
         NativeFfiBackend(libraryPath: '/nonexistent/zuraffa-markdown.so'),
@@ -255,6 +315,23 @@ void main() {
       expect(result.isErr, isTrue);
       expect(result.errorOrNull!.code, 'markdown_native_unavailable');
       expect(lifecycle.isInitialized, isFalse);
+    });
+
+    test("an empty libraryPath resolves the platform default instead of failing on '.'", () async {
+      final lifecycle = NativeLifecycle(NativeFfiBackend(libraryPath: ''));
+      final result = await lifecycle.initialize();
+      if (libraryPath != null) {
+        // The engine is installed: '' must load it exactly like null does.
+        expect(result.isOk, isTrue, reason: '${result.errorOrNull}');
+      } else {
+        // No engine installed: the failure must be the real resolution
+        // failure, not the empty-path bug that reports '.'.
+        expect(result.isErr, isTrue);
+        expect(
+          result.errorOrNull!.message,
+          isNot(contains('No native markdown engine at .')),
+        );
+      }
     });
   });
 }
