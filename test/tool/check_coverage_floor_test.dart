@@ -173,8 +173,7 @@ void main() {
     // LH:abc masks to 0 pre-fix; a 0 floor lets that pass — it must not.
     final lcov = File('${tmp.path}/a.info')
       ..writeAsStringSync('SF:lib/a.dart\nLF:100\nLH:abc\nend_of_record\n');
-    final floor = File('${tmp.path}/floor.txt')
-      ..writeAsStringSync(_floor(0.0));
+    final floor = File('${tmp.path}/floor.txt')..writeAsStringSync(_floor(0.0));
     expect(check(lcovPath: lcov.path, floorPath: floor.path).passed, isFalse);
   });
 
