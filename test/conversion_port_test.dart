@@ -536,45 +536,42 @@ void main() {
       },
     );
 
-    test(
-      'a mid-flight-cancelled call under crashAfter does not consume the budget',
-      () async {
-        final port = MockMarkdownConversionPort(
-          scenario: MockMarkdownScenario.crashAfter,
-          callsBeforeCrash: 1,
-          chunkDelay: const Duration(milliseconds: 200),
-        );
-        final token = CancellationToken();
-        unawaited(
-          Future<void>.delayed(const Duration(milliseconds: 20), () {
-            token.cancel('mid-flight');
-          }),
-        );
-        final cancelled = await port.convert(
-          id: 't-cancel',
-          html: '<p>${'x' * 200}</p>',
-          context: rootContext(cancellation: token),
-        );
-        expect(cancelled.isErr, isTrue);
-        expect(cancelled.errorOrNull, isA<CancelledFailure>());
+    test('a mid-flight-cancelled call under crashAfter does not consume the budget', () async {
+      final port = MockMarkdownConversionPort(
+        scenario: MockMarkdownScenario.crashAfter,
+        callsBeforeCrash: 1,
+        chunkDelay: const Duration(milliseconds: 200),
+      );
+      final token = CancellationToken();
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 20), () {
+          token.cancel('mid-flight');
+        }),
+      );
+      final cancelled = await port.convert(
+        id: 't-cancel',
+        html: '<p>${'x' * 200}</p>',
+        context: rootContext(cancellation: token),
+      );
+      expect(cancelled.isErr, isTrue);
+      expect(cancelled.errorOrNull, isA<CancelledFailure>());
 
-        final ok = await port.convert(
-          id: 't-ok2',
-          html: '<p>ok</p>',
-          context: rootContext(),
-        );
-        expect(ok.isOk, isTrue);
+      final ok = await port.convert(
+        id: 't-ok2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(ok.isOk, isTrue);
 
-        final crashed = await port.convert(
-          id: 't-crash2',
-          html: '<p>ok</p>',
-          context: rootContext(),
-        );
-        expect(crashed.isErr, isTrue);
-        expect(crashed.errorOrNull, isA<UnexpectedFailure>());
-        expect(crashed.errorOrNull!.code, 'markdown_conversion');
-      },
-    );
+      final crashed = await port.convert(
+        id: 't-crash2',
+        html: '<p>ok</p>',
+        context: rootContext(),
+      );
+      expect(crashed.isErr, isTrue);
+      expect(crashed.errorOrNull, isA<UnexpectedFailure>());
+      expect(crashed.errorOrNull!.code, 'markdown_conversion');
+    });
 
     test(
       'the negative control: crashAfter(0) still fails on the first call',
