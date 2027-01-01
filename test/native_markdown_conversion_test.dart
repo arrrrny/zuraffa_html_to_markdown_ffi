@@ -151,7 +151,7 @@ void main() {
       );
       final result = await port.convert(
         id: 'n5',
-        html: '<p>a</p>\0<p>b</p>',
+        html: '<p>a</p>\x00<p>b</p>',
         context: _root(),
       );
       expect(result.isErr, isTrue);
@@ -164,21 +164,23 @@ void main() {
       expect(pool.called, isFalse);
     });
 
-    test('valid HTML without an embedded NUL still routes through the pool',
-        () async {
-      final pool = _RecordingPool();
-      final port = NativeMarkdownConversionPort(
-        computePool: pool,
-        lifecycle: NativeLifecycle(_CountingBackend()),
-      );
-      final result = await port.convert(
-        id: 'n6',
-        html: '<p>ok</p>',
-        context: _root(),
-      );
-      expect(result.isOk, isTrue);
-      expect(pool.called, isTrue);
-    });
+    test(
+      'valid HTML without an embedded NUL still routes through the pool',
+      () async {
+        final pool = _RecordingPool();
+        final port = NativeMarkdownConversionPort(
+          computePool: pool,
+          lifecycle: NativeLifecycle(_CountingBackend()),
+        );
+        final result = await port.convert(
+          id: 'n6',
+          html: '<p>ok</p>',
+          context: _root(),
+        );
+        expect(result.isOk, isTrue);
+        expect(pool.called, isTrue);
+      },
+    );
 
     test('isSupported reports whether the backend loaded', () async {
       final loaded = NativeMarkdownConversionPort(
@@ -213,21 +215,25 @@ void main() {
           : false,
     );
 
-    test('embedded NUL is rejected instead of truncated', () async {
-      final library = NativeFfiLibrary.open(path: libraryPath);
-      expect(
-        () => library.convert('<p>a</p>\0<p>b</p>'),
-        throwsA(
-          isA<ArgumentError>().having(
-            (error) => error.message,
-            'message',
-            contains('embedded NUL'),
+    test(
+      'embedded NUL is rejected instead of truncated',
+      () async {
+        final library = NativeFfiLibrary.open(path: libraryPath);
+        expect(
+          () => library.convert('<p>a</p>\x00<p>b</p>'),
+          throwsA(
+            isA<ArgumentError>().having(
+              (error) => error.message,
+              'message',
+              contains('embedded NUL'),
+            ),
           ),
-        ),
-      );
-    }, skip: libraryPath == null
-        ? 'the native markdown engine is not installed on this host'
-        : false);
+        );
+      },
+      skip: libraryPath == null
+          ? 'the native markdown engine is not installed on this host'
+          : false,
+    );
 
     test('a missing library path fails the load cleanly', () async {
       final lifecycle = NativeLifecycle(
