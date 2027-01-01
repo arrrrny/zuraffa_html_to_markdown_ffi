@@ -498,41 +498,40 @@ void main() {
       );
     });
 
-    test(
-      'a negative per-request limit is an invalid boundary, not oversized input',
-      () async {
-        final port = MockMarkdownConversionPort();
-        final result = await port.convert(
-          id: 't-neg',
-          html: '',
-          maxInputBytes: -1,
-          context: rootContext(),
-        );
-        expect(result.isErr, isTrue);
-        expect(result.errorOrNull, isA<BoundaryViolationFailure>());
-        expect(result.errorOrNull!.code, 'markdown_invalid_limit');
-        final violation =
-            (result.errorOrNull! as BoundaryViolationFailure).violations.single;
-        expect(violation.path, '/maxInputBytes');
-        expect(violation.expected, '>= 0');
-        expect(violation.actual, '-1');
-        expect(
-          result.errorOrNull!.message,
-          'maxInputBytes must be non-negative, got -1 (call "t-neg").',
-        );
-      },
-    );
-
-    test('a zero port limit still accepts empty input (negative control)',
-        () async {
-      final port = MockMarkdownConversionPort(maxInputBytes: 0);
+    test('a negative per-request limit is an invalid boundary, not oversized input', () async {
+      final port = MockMarkdownConversionPort();
       final result = await port.convert(
-        id: 't-zero',
+        id: 't-neg',
         html: '',
+        maxInputBytes: -1,
         context: rootContext(),
       );
-      expect(result.isOk, isTrue);
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull, isA<BoundaryViolationFailure>());
+      expect(result.errorOrNull!.code, 'markdown_invalid_limit');
+      final violation =
+          (result.errorOrNull! as BoundaryViolationFailure).violations.single;
+      expect(violation.path, '/maxInputBytes');
+      expect(violation.expected, '>= 0');
+      expect(violation.actual, '-1');
+      expect(
+        result.errorOrNull!.message,
+        'maxInputBytes must be non-negative, got -1 (call "t-neg").',
+      );
     });
+
+    test(
+      'a zero port limit still accepts empty input (negative control)',
+      () async {
+        final port = MockMarkdownConversionPort(maxInputBytes: 0);
+        final result = await port.convert(
+          id: 't-zero',
+          html: '',
+          context: rootContext(),
+        );
+        expect(result.isOk, isTrue);
+      },
+    );
 
     test(
       'a zero per-request limit rejects any non-empty input (negative control)',

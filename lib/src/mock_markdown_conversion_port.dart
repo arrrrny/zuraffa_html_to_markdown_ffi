@@ -51,7 +51,9 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
     this.callsBeforeCrash = 0,
     this.maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
     this.chunkDelay = Duration.zero,
-  });
+  }) {
+    RangeError.checkNotNegative(maxInputBytes, 'maxInputBytes');
+  }
 
   /// The scenario this mock replays.
   final MockMarkdownScenario scenario;
@@ -131,6 +133,14 @@ class MockMarkdownConversionPort extends MarkdownConversionPort {
       context.throwIfCancelled();
 
       final effectiveLimit = request.maxInputBytes ?? maxInputBytes;
+      if (effectiveLimit < 0) {
+        return Err(
+          markdownInvalidMaxInputBytesFailure(
+            id: id,
+            limitBytes: effectiveLimit,
+          ),
+        );
+      }
       final bytes = request.byteLength;
       if (bytes > effectiveLimit) {
         return Err(

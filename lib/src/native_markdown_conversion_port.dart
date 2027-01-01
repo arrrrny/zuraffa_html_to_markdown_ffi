@@ -87,7 +87,9 @@ class NativeMarkdownConversionPort extends MarkdownConversionPort {
     this.maxInputBytes = MarkdownConversionRequest.defaultMaxInputBytes,
   }) : _lifecycle =
            lifecycle ??
-           NativeLifecycle(NativeFfiBackend(libraryPath: libraryPath));
+           NativeLifecycle(NativeFfiBackend(libraryPath: libraryPath)) {
+    RangeError.checkNotNegative(maxInputBytes, 'maxInputBytes');
+  }
 
   final ZfaComputePool _computePool;
   final NativeLifecycle _lifecycle;
@@ -119,6 +121,11 @@ class NativeMarkdownConversionPort extends MarkdownConversionPort {
       maxInputBytes: maxInputBytes,
     );
     final effectiveLimit = request.maxInputBytes ?? this.maxInputBytes;
+    if (effectiveLimit < 0) {
+      return Err(
+        markdownInvalidMaxInputBytesFailure(id: id, limitBytes: effectiveLimit),
+      );
+    }
     final bytes = request.byteLength;
     if (bytes > effectiveLimit) {
       return Err(

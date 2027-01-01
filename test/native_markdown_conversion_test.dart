@@ -190,41 +190,40 @@ void main() {
       },
     );
 
-    test('a zero port limit still accepts empty input (negative control)',
-        () async {
-      final port = NativeMarkdownConversionPort(
-        computePool: _RecordingPool(),
-        lifecycle: NativeLifecycle(_CountingBackend()),
-        maxInputBytes: 0,
-      );
-      final result = await port.convert(
-        id: 'n-zero',
-        html: '',
-        context: _root(),
-      );
-      expect(result.isOk, isTrue);
-    });
-
     test(
-      'a zero per-request limit rejects any non-empty input before the pool '
-      '(negative control)',
+      'a zero port limit still accepts empty input (negative control)',
       () async {
-        final pool = _RecordingPool();
         final port = NativeMarkdownConversionPort(
-          computePool: pool,
+          computePool: _RecordingPool(),
           lifecycle: NativeLifecycle(_CountingBackend()),
+          maxInputBytes: 0,
         );
         final result = await port.convert(
-          id: 'n-zero2',
-          html: 'a',
-          maxInputBytes: 0,
+          id: 'n-zero',
+          html: '',
           context: _root(),
         );
-        expect(result.isErr, isTrue);
-        expect(result.errorOrNull!.code, 'markdown_input_too_large');
-        expect(pool.called, isFalse);
+        expect(result.isOk, isTrue);
       },
     );
+
+    test('a zero per-request limit rejects any non-empty input before the pool '
+        '(negative control)', () async {
+      final pool = _RecordingPool();
+      final port = NativeMarkdownConversionPort(
+        computePool: pool,
+        lifecycle: NativeLifecycle(_CountingBackend()),
+      );
+      final result = await port.convert(
+        id: 'n-zero2',
+        html: 'a',
+        maxInputBytes: 0,
+        context: _root(),
+      );
+      expect(result.isErr, isTrue);
+      expect(result.errorOrNull!.code, 'markdown_input_too_large');
+      expect(pool.called, isFalse);
+    });
   });
 
   group('dart:ffi engine', () {
