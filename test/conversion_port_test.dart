@@ -16,6 +16,7 @@
 //   - a pure-Dart mock that needs no native library at all
 //   - the HtmlToMarkdownModule ZfaModule lifecycle
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:zuraffa_core/zuraffa_core.dart';
@@ -360,6 +361,35 @@ void main() {
       expect(violation.path, '/html');
       expect(violation.expected, '<= 16 bytes');
       expect(violation.actual, '$bytes bytes');
+    });
+
+    test('byteLength matches utf8.encode byte counts across ASCII, 2/3/4-byte and surrogate cases', () {
+      // Parity contract (issue #33): byteLength must equal utf8.encode(html).length
+      // for every case, computed with zero allocation instead of a full copy.
+      const cases = <(String, int)>[
+        ('', 0), // empty
+        ('abc', 3), // 1-byte ASCII
+        ('Café', 5), // 2-byte é (U+00E9)
+        ('€Ş', 5), // 3-byte € (U+20AC) + 2-byte Ş (U+015E)
+        ('🚀', 4), // valid surrogate pair (U+1F680)
+        ('\uD800', 3), // lone high surrogate -> U+FFFD replacement
+        ('\uDC00', 3), // lone low surrogate -> U+FFFD replacement
+        ('\uD800a', 4), // lone high surrogate followed by ASCII
+        ('\uD83D\uDE80', 4), // valid surrogate pair (U+1F680) via escapes
+      ];
+      for (final (html, expected) in cases) {
+        expect(
+          MarkdownConversionRequest(html: html).byteLength,
+          utf8.encode(html).length,
+          reason:
+              'byteLength must equal utf8.encode length for ${html.codeUnits}',
+        );
+        expect(
+          MarkdownConversionRequest(html: html).byteLength,
+          expected,
+          reason: 'expected $expected bytes for ${html.codeUnits}',
+        );
+      }
     });
 
     test('input within the limit converts normally', () async {
