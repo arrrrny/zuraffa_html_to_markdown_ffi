@@ -45,70 +45,72 @@ ProcessResult _normalizeFloor(String raw) {
     if (lines[i] == '}') break;
   }
   final driver =
-      '${body.join('\n')}\nnormalize_floor "' + r'$1' + '"\n';
+      '${body.join('\n')}\nnormalize_floor "'
+      r'$1'
+      '"\n';
   return Process.runSync('bash', ['-c', driver, 'normalize_floor', raw]);
 }
 
 void main() {
-  test(
-    'extracts the floor from the committed coverage-floor.txt (62.20)',
-    () {
-      final floorFile = File('${_repoRoot().path}/coverage-floor.txt');
-      expect(
-        floorFile.existsSync(),
-        isTrue,
-        reason: 'coverage-floor.txt missing',
-      );
-      final r = _normalizeFloor(floorFile.readAsStringSync());
-      expect(r.exitCode, 0, reason: 'stderr: ${r.stderr}');
-      expect(r.stdout.trim(), '62.20');
-    },
-  );
+  test('extracts the floor from the committed coverage-floor.txt (62.20)', () {
+    final floorFile = File('${_repoRoot().path}/coverage-floor.txt');
+    expect(
+      floorFile.existsSync(),
+      isTrue,
+      reason: 'coverage-floor.txt missing',
+    );
+    final ProcessResult r = _normalizeFloor(floorFile.readAsStringSync());
+    expect(r.exitCode, 0, reason: 'stderr: ${r.stderr}');
+    expect((r.stdout as String).trim(), '62.20');
+  });
 
   test('passes a bare integer through unchanged', () {
-    final r = _normalizeFloor('80');
+    final ProcessResult r = _normalizeFloor('80');
     expect(r.exitCode, 0);
-    expect(r.stdout.trim(), '80');
+    expect((r.stdout as String).trim(), '80');
   });
 
   test('passes a bare decimal through unchanged', () {
-    final r = _normalizeFloor('62.20');
+    final ProcessResult r = _normalizeFloor('62.20');
     expect(r.exitCode, 0);
-    expect(r.stdout.trim(), '62.20');
+    expect((r.stdout as String).trim(), '62.20');
   });
 
   test('rejects a malformed FLOOR_PCT= (empty value) with a non-zero exit', () {
-    final r = _normalizeFloor('FLOOR_PCT=\n');
+    final ProcessResult r = _normalizeFloor('FLOOR_PCT=\n');
     expect(r.exitCode, isNot(0));
   });
 
-  test('rejects a malformed FLOOR_PCT=. (dot-only value) with a non-zero exit', () {
-    final r = _normalizeFloor('FLOOR_PCT=.\n');
-    expect(r.exitCode, isNot(0));
-  });
+  test(
+    'rejects a malformed FLOOR_PCT=. (dot-only value) with a non-zero exit',
+    () {
+      final ProcessResult r = _normalizeFloor('FLOOR_PCT=.\n');
+      expect(r.exitCode, isNot(0));
+    },
+  );
 
   test('rejects a non-numeric FLOOR_PCT=abc with a non-zero exit', () {
-    final r = _normalizeFloor('FLOOR_PCT=abc\n');
+    final ProcessResult r = _normalizeFloor('FLOOR_PCT=abc\n');
     expect(r.exitCode, isNot(0));
   });
 
   test('parses FLOOR_PCT=100.5 deterministically', () {
-    final r = _normalizeFloor('FLOOR_PCT=100.5\n');
+    final ProcessResult r = _normalizeFloor('FLOOR_PCT=100.5\n');
     expect(r.exitCode, 0);
-    expect(r.stdout.trim(), '100.5');
+    expect((r.stdout as String).trim(), '100.5');
   });
 
   test('parses FLOOR_PCT=0 deterministically', () {
-    final r = _normalizeFloor('FLOOR_PCT=0\n');
+    final ProcessResult r = _normalizeFloor('FLOOR_PCT=0\n');
     expect(r.exitCode, 0);
-    expect(r.stdout.trim(), '0');
+    expect((r.stdout as String).trim(), '0');
   });
 
   test('bash -n accepts scripts/check_coverage.sh', () {
-    final r = Process.runSync(
-      'bash',
-      ['-n', '${_repoRoot().path}/scripts/check_coverage.sh'],
-    );
+    final r = Process.runSync('bash', [
+      '-n',
+      '${_repoRoot().path}/scripts/check_coverage.sh',
+    ]);
     expect(r.exitCode, 0, reason: 'stderr: ${r.stderr}');
   });
 }
