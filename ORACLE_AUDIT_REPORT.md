@@ -1,11 +1,11 @@
 # Audit Report — zuraffa_html_to_markdown_ffi @ 4c56b130e08fdf6facb4be164231a63a4b0ce40d
 
-Audited **44 files (read 44 / inventoried 44)**; **3,893 total lines** (`lib/`: 11 files, 1,087 lines; `test/`: 9 files incl. fixtures, 905 lines; `example/`: 6 files, 755 lines; `tool/` + `scripts/`: 4 files, 430 lines; root config/docs/CI: 14 files, 716 lines). Note: `.git/`, `.dart_tool/`, `example/.dart_tool/`, `.kimi-code/`, `.specify/`, `.zread/`, and `build/` were excluded from the source inventory.
+Audited **43 files (read 43 / inventoried 43)**; **3,825 total lines** (`lib/`: 11 files, 1,082 lines; `test/`: 8 files incl. fixtures, 902 lines; `example/`: 5 files, 594 lines; `tool/` + `scripts/`: 4 files, 430 lines; root config/docs/CI: 15 files, 817 lines). Note: `.git/`, `.dart_tool/`, `example/.dart_tool/`, `.kimi-code/`, `.specify/`, `.zread/`, and `build/` were excluded from the source inventory.
 
 Inventory command:
 ```text
 find . -type f -not -path './.git/*' -not -path './.dart_tool/*' -not -path './example/.dart_tool/*' -not -path './.kimi-code/*' -not -path './.specify/*' -not -path './.zread/*' -not -path './build/*' | sort | xargs wc -l
--> 44 files, 3893 total
+-> 43 files, 3825 total
 ```
 
 Verified against resolved pins (`.dart_tool/package_config.json` after fresh `dart pub get`):
@@ -45,7 +45,7 @@ Last completed hosted CI run on `master`:
 - **Unportable shell & under-tested tooling**: `scripts/check_coverage.sh:80` relies on GNU `sed` BRE `\?` and breaks on macOS (G1), while `tool/check_coverage_floor.dart` misses IEEE-754 and `NaN`/negative tests (G2).
 - **Hand-rolled HTML parser drifting from the native engine**: `MockMarkdownConversionPort._render` lacks attribute boundaries, case folding, attribute-bearing `<script>`/`<style>`/`<head>` skipping, heading bounds, comment/quote handling, and unclosed `<li>` emission (G4), while `doc/migration.md` over-claims parity (G12).
 - **Test masks across pure-Dart, module, and shell layers**: `boundary_fixtures_test.dart` asserts `isA<String>()` on malformed HTML; `conversion_port_test.dart` skips `start`-after-`stop`, `isStarted`, `isStopped`, `port`, and cancelled `start()` (G8); no test exercises `scripts/check_coverage.sh` (G1), `libraryPath: ''` (G7), or embedded NUL (G3).
-- **Release/CI drift and uncertified `master` history**: `4c56b13` updated `version` and `CHANGELOG.md` without updating `pubspec.yaml` constraints, `sdk` floor, `ci.yml`, or `example/pubspec.lock` (fold-in `#19`, G11), and 5 consecutive `cancelled` CI runs left HEAD uncertified (G10).
+- **Release/CI drift and uncertified `master` history**: `4c56b13` updated `version` and `CHANGELOG.md` without updating `pubspec.yaml` constraints, `sdk` floor, or `ci.yml` (fold-in `#19`, G11), and 5 consecutive `cancelled` CI runs left HEAD uncertified (G10).
 - **Unclean `isSupported` error contract**: `MarkdownConversionPort.isSupported` docstring promises `Err` on genuine probe failures while `NativeMarkdownConversionPort.isSupported` collapses every error to `Ok(false)` (pinned by tests; noted in G12).
 
 ## 2. Verified, high-confidence NEW gaps
@@ -267,14 +267,13 @@ Last completed hosted CI run on `master`:
 - **Single-PR fix**: After PR `#24` merges, change `cancel-in-progress` in `.github/workflows/ci.yml` to `${{ github.event_name == 'pull_request' }}` so pushes to `master` run to completion instead of cancelling the prior merge's certification run, and confirm a green completed run on `master`.
 - **Filed as**: `#34` (https://github.com/arrrrny/zuraffa_html_to_markdown_ffi/issues/34) — `Depends on: arrrrny/zuraffa_html_to_markdown_ffi#24[prMerged]`
 
-### G11. Stale committed `example/pubspec.lock`, `example/pubspec.yaml` SDK/core drift, and missing `.pubignore` — Low (bundled chore)
-- **Location**: `example/pubspec.yaml:6,9`; `example/pubspec.lock:50,55,61`; `.gitignore:1-14`; repo root (missing `.pubignore`)
+### G11. `example/pubspec.yaml` SDK/core drift, and missing `.pubignore` — Low (bundled chore)
+- **Location**: `example/pubspec.yaml:6,9`; `.gitignore:1-14`; repo root (missing `.pubignore`)
 - **Defective code**:
-  - `example/pubspec.lock` is committed and pins `zuraffa_html_to_markdown_ffi: 8.0.0-dev.58`, `zuraffa_core: 8.0.0-dev.68`, `zorphy_annotation: 3.11.7` while root package is `8.0.0-dev.70` and resolves `zuraffa_core@8.0.0-dev.70` / `zorphy_annotation@3.11.8`.
   - `example/pubspec.yaml:6` declares `sdk: ^3.13.0` and line 9 declares `zuraffa_core: ^8.0.0-dev.58`, though `zuraffa_core@8.0.0-dev.70` requires `sdk: ^3.14.0`.
   - `dart pub publish --dry-run` (41 KB tarball) ships repo-internal files (`AGENTS.md`, `EXAMPLE_PLAN.md`, `PUBLISH.md`, `api.txt`, `coverage-floor.txt`, `mutation-scope.xml`, `scripts/`, `test/`, `tool/`) because no `.pubignore` exists.
-- **Mask**: `dart pub publish --dry-run` reports 0 warnings even when shipping internal scripts/metadata; root `dart test` does not check `example/pubspec.lock`.
-- **Single-PR fix**: After `#19` lands, bump `example/pubspec.yaml` `sdk` and `zuraffa_core` constraints to match root `pubspec.yaml`, either ignore or refresh `example/pubspec.lock` consistently, and add `.pubignore` excluding internal repo files (`AGENTS.md`, `EXAMPLE_PLAN.md`, `PUBLISH.md`, `api.txt`, `coverage-floor.txt`, `mutation-scope.xml`, `scripts/`, `tool/`).
+- **Mask**: `dart pub publish --dry-run` reports 0 warnings even when shipping internal scripts/metadata; root `dart test` does not check the example package's packaging.
+- **Single-PR fix**: After `#19` lands, bump `example/pubspec.yaml` `sdk` and `zuraffa_core` constraints to match root `pubspec.yaml`, and add `.pubignore` excluding internal repo files (`AGENTS.md`, `EXAMPLE_PLAN.md`, `PUBLISH.md`, `api.txt`, `coverage-floor.txt`, `mutation-scope.xml`, `scripts/`, `tool/`).
 - **Filed as**: `#35` (https://github.com/arrrrny/zuraffa_html_to_markdown_ffi/issues/35) — `Depends on: arrrrny/zuraffa_html_to_markdown_ffi#19[issueClosed]`
 
 ### G12. Documentation drift, false parity claim, phantom `test/native/` path, and `isSupported` doc mismatch — Low (bundled chore)
